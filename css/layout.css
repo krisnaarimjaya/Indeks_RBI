@@ -1,0 +1,290 @@
+/* ==========================================================================
+   css/layout.css — Header, Navigasi Tema, Loading Overlay, dan GIS Streaming Pill
+   ========================================================================== */
+
+/* HEADER */
+header {
+    background: var(--header-bg);
+    color: var(--header-text);
+    display: flex;
+    align-items: center;
+    padding: 10px 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    z-index: 1002;
+}
+
+.header-logo {
+    height: 45px;
+    margin-right: 15px;
+}
+
+.header-title-container {
+    display: flex;
+    flex-direction: column;
+    width: 530px;
+    flex-shrink: 0;
+}
+
+.header-title {
+    font-size: 16px;
+    font-weight: bold;
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.header-subtitle {
+    font-size: 11px;
+    margin: 2px 0 0 0;
+    opacity: 0.9;
+}
+
+/* NAVIGASI TEMA DASHBOARD (HEADER TABS) */
+.header-nav-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.15);
+    padding: 4px;
+    border-radius: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    margin-left: 20px;
+    flex-shrink: 0;
+    backdrop-filter: blur(8px);
+}
+
+.nav-tab-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 18px;
+    border: none;
+    background: transparent;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    opacity: 0.85;
+}
+
+.nav-tab-btn:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.nav-tab-btn.active {
+    background: #ffffff;
+    color: #1976d2;
+    opacity: 1;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    transform: scale(1.02);
+}
+
+/* TOMBOL BUKA PANDUAN DI HEADER */
+.header-tour-btn {
+    margin-left: auto;
+    background: #ffffff;
+    color: #1976d2;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.header-tour-btn:hover {
+    background: #e3f2fd;
+    transform: scale(1.03);
+}
+
+#map-container {
+    position: relative;
+    flex-grow: 1;
+    width: 100%;
+}
+
+#map {
+    width: 100%;
+    height: 100%;
+}
+
+/* FULL SCREEN LOADING OVERLAY */
+#loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(255, 255, 255, 0.95);
+    z-index: 9999;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.4s ease;
+}
+
+.spinner {
+    width: 50px;
+    height: 50px;
+    border: 5px solid #f3f3f3;
+    border-top: 5px solid #1976d2;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-bottom: 15px;
+}
+
+@keyframes spin {
+    0% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+.loading-text {
+    font-size: 14px;
+    font-weight: bold;
+    color: #1976d2;
+    text-align: center;
+    max-width: 80%;
+}
+
+/* GIS PROGRESSIVE STREAMING LOADER PILL (POJOK KIRI BAWAH PETA DEKAT PANEL FILTER) */
+.gis-stream-indicator {
+    position: absolute;
+    bottom: 20px;
+    left: 285px;
+    z-index: 1000;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(25, 118, 210, 0.35);
+    border-radius: 30px;
+    padding: 7px 16px 8px 12px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    max-width: 320px;
+}
+
+.gis-stream-indicator.success {
+    border-color: rgba(46, 125, 50, 0.4);
+    background: rgba(240, 253, 244, 0.95);
+}
+
+.gis-stream-indicator.error {
+    border-color: rgba(198, 40, 40, 0.4);
+    background: rgba(255, 235, 238, 0.95);
+}
+
+.gis-spinner {
+    width: 20px;
+    height: 20px;
+    border: 2.5px solid rgba(25, 118, 210, 0.18);
+    border-top: 2.5px solid #1976d2;
+    border-right: 2.5px solid #00bcd4;
+    border-radius: 50%;
+    animation: spin 0.85s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+    flex-shrink: 0;
+}
+
+.gis-stream-indicator.success .gis-spinner,
+.gis-stream-indicator.error .gis-spinner {
+    display: none;
+}
+
+.gis-success-icon {
+    display: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #2e7d32;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: bold;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.gis-stream-indicator.success .gis-success-icon {
+    display: flex;
+}
+
+.gis-error-icon {
+    display: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #c62828;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: bold;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.gis-stream-indicator.error .gis-error-icon {
+    display: flex;
+}
+
+.gis-stream-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 170px;
+}
+
+.gis-stream-text {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #0d47a1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: -0.2px;
+}
+
+.gis-stream-indicator.success .gis-stream-text {
+    color: #1b5e20;
+}
+
+.gis-stream-indicator.error .gis-stream-text {
+    color: #b71c1c;
+}
+
+.gis-progress-track {
+    width: 100%;
+    height: 4px;
+    background: rgba(25, 118, 210, 0.12);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.gis-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #1976d2, #00bcd4);
+    border-radius: 3px;
+    transition: width 0.25s ease-out;
+    box-shadow: 0 0 6px rgba(0, 188, 212, 0.6);
+}

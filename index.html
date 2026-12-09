@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Indeks Ketersediaan Peta RBI - BIG</title>
+
+    <!-- GOOGLE FONTS (Plus Jakarta Sans) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <!-- LEAFLET & GEOCODER CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+
+    <!-- DRIVER.JS CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css" />
+
+
+    <!-- STYLESHEET MODULAR APLIKASI -->
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/filter-panel.css" />
+    <link rel="stylesheet" href="css/map-controls.css" />
+    <link rel="stylesheet" href="css/popup-modals.css" />
+    <link rel="stylesheet" href="css/recap.css" />
+    <link rel="stylesheet" href="css/bottom-panel-responsive.css" />
+    <link rel="stylesheet" href="css/tour.css" />
+</head>
+
+<body>
+
+    <header>
+        <a href="https://www.big.go.id/"><img class="header-logo"
+                src="logo-footer.png"
+                alt="Logo Badan Informasi Geospasial"
+                onerror="this.onerror=null; this.src='https://web.archive.org/web/20231201000000im_/https://www.big.go.id/img/logo-footer.png';"></a>
+        <div class="header-title-container">
+            <h1 class="header-title" id="main-dashboard-title">Dashboard Indeks Ketersediaan Peta RBI</h1>
+            <p class="header-subtitle">Badan Informasi Geospasial</p>
+        </div>
+
+        <!-- NAVIGASI TEMA DASHBOARD (SWITCHER RBI vs DG DASAR) -->
+        <div class="header-nav-tabs" id="header-nav-tabs">
+            <button id="tab-btn-rbi" class="nav-tab-btn active" title="Peta Rupabumi Indonesia (RBI)">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
+                    <line x1="8" y1="2" x2="8" y2="18"></line>
+                    <line x1="16" y1="6" x2="16" y2="22"></line>
+                </svg>Indeks Peta RBI
+            </button>
+            <button id="tab-btn-dg" class="nav-tab-btn"
+                title="Data Geospasial Dasar (Citra Satelit & Foto Udara) - Dalam Tahap Pengembangan">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="m4.93 4.93 4.24 4.24"></path>
+                    <path d="m14.83 9.17 4.24-4.24"></path>
+                    <path d="m14.83 14.83 4.24 4.24"></path>
+                    <path d="m9.17 14.83-4.24 4.24"></path>
+                </svg>Indeks DG Dasar<span
+                    style="font-size: 9.5px; background: rgba(245, 158, 11, 0.18); color: #d97706; padding: 1px 6px; border-radius: 4px; font-weight: 700; margin-left: 5px; border: 1px solid rgba(245, 158, 11, 0.35); vertical-align: 1px;">Dev</span>
+            </button>
+        </div>
+
+        <!-- TOMBOL PANDUAN RE-ACCESSIBLE -->
+        <button id="btn-start-tour" class="header-tour-btn" title="Buka Panduan Interaktif Aplikasi">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>Panduan Pengguna
+        </button>
+    </header>
+
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loading-text-status">Mengunduh data dari server BIG...</div>
+    </div>
+
+    <div id="map-container">
+        <div id="map"></div>
+
+        <!-- ACTIVE FILTER CHIPS BAR (FLOATING AT TOP) -->
+        <div id="active-filter-bar">
+            <span
+                style="font-size: 11px; font-weight: 700; color: #475569; display: flex; align-items: center; gap: 4px;">
+                <span>⚡</span> <span>Filter:</span>
+            </span>
+            <div id="active-filter-chips-list" style="display: flex; gap: 5px; align-items: center; flex-wrap: wrap;">
+            </div>
+            <button type="button" id="btn-clear-active-chips" class="filter-chip-clear"
+                title="Reset seluruh filter aktif">
+                <span>✕</span> <span>Hapus Semua</span>
+            </button>
+        </div>
+
+        <!-- PANDUAN AWAL (WATERMARK / PLACEHOLDER HINT) -->
+        <div id="map-placeholder-hint" class="map-placeholder-hint">
+            <button type="button" class="hint-close-btn" id="btn-close-map-hint" title="Tutup pemberitahuan">✕</button>
+            <div class="hint-icon">🗺️</div>
+            <div class="hint-title" id="hint-title-text">Indeks Peta RBI Belum Dimuat</div>
+            <div class="hint-desc" id="hint-desc-text">Silakan tentukan kriteria filter (Skala, Wilayah, atau Tahun)
+                pada panel di sebelah kiri, lalu klik tombol <b>Tampilkan Indeks Peta</b>.</div>
+        </div>
+
+        <!-- GIS PROGRESSIVE STREAMING LOADER PILL (POJOK KANAN BAWAH PETA) -->
+        <div id="gis-stream-indicator" class="gis-stream-indicator" style="display: none;">
+            <div class="gis-spinner"></div>
+            <div class="gis-success-icon">&#10003;</div>
+            <div class="gis-error-icon">&#10007;</div>
+            <div class="gis-stream-info">
+                <div class="gis-stream-text" id="gis-stream-text">Memuat data spasial...</div>
+                <div class="gis-progress-track">
+                    <div class="gis-progress-bar" id="gis-progress-bar"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FLOATING ACTION & UNIFIED GIS NAVIGATION TOOLBAR (KANAN ATAS) -->
+        <div class="floating-action-group" id="main-floating-toolbar">
+            <!-- BASEMAP TOGGLE -->
+            <button class="map-tool-btn" id="btn-toggle-basemap" title="Pilih Peta Dasar (Basemap)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                    <polyline points="2 17 12 22 22 17"></polyline>
+                    <polyline points="2 12 12 17 22 12"></polyline>
+                </svg>
+            </button>
+
+            <!-- SEARCH / GEOCODER TOGGLE -->
+            <button class="map-tool-btn" id="btn-toggle-search" title="Cari Lokasi / Wilayah">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+            </button>
+
+            <!-- LEGENDA & GAYA PETA TOGGLE -->
+            <button class="map-tool-btn" id="btn-toggle-legend" title="Buka / Tutup Panel Legenda & Gaya Peta">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10c1.38 0 2.5-1.12 2.5-2.5 0-.61-.23-1.2-.64-1.67-.08-.1-.13-.22-.13-.33 0-.28.22-.5.5-.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"></path>
+                    <circle cx="6.5" cy="11.5" r="1.5" fill="currentColor"></circle>
+                    <circle cx="9.5" cy="7.5" r="1.5" fill="currentColor"></circle>
+                    <circle cx="14.5" cy="7.5" r="1.5" fill="currentColor"></circle>
+                    <circle cx="17.5" cy="11.5" r="1.5" fill="currentColor"></circle>
+                </svg>
+            </button>
+
+            <!-- INFO REKAP -->
+            <button class="info-trigger-btn" id="open-info-btn" title="Informasi & Rekapitulasi Data">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+            </button>
+
+            <!-- DOWNLOAD -->
+            <button class="download-trigger-btn" id="open-download-btn" title="Unduh Data Terfilter (GeoJSON)">
+                <svg viewBox="0 0 24 24">
+                    <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                </svg>
+            </button>
+
+            <div style="width: 22px; height: 1px; background: #cbd5e1; margin: 2px auto;"></div>
+
+            <!-- ZOOM EXTENT -->
+            <button class="map-tool-btn" id="btn-zoom-extent" title="Zoom ke Extent Seluruh Data Terfilter">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path
+                        d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3">
+                    </path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+            </button>
+
+            <!-- BOX ZOOM -->
+            <button class="map-tool-btn" id="btn-zoom-box" title="Zoom ke Area Kotak (Klik & Drag di Muka Peta)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2"></rect>
+                    <circle cx="11" cy="11" r="2.8"></circle>
+                    <line x1="13" y1="13" x2="16.5" y2="16.5"></line>
+                </svg>
+            </button>
+
+            <!-- ZOOM IN -->
+            <button class="map-tool-btn" id="btn-zoom-in" title="Perbesar Peta (+)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+            </button>
+
+            <!-- ZOOM OUT -->
+            <button class="map-tool-btn" id="btn-zoom-out" title="Perkecil Peta (-)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+            </button>
+        </div>
+
+        <!-- POPOVER PILIHAN BASEMAP -->
+        <div id="basemap-popover" class="floating-popover">
+            <div class="popover-header">
+                <span>Peta Dasar (Basemap)</span>
+                <span style="font-size:9px; color:#64748b; font-weight:normal;">8 Pilihan Bebas Blokir</span>
+            </div>
+
+            <div class="popover-section-label">Peta Dasar Nasional & Standar</div>
+            <label class="popover-item" title="Peta Dasar Rupabumi Indonesia - Server Resmi Badan Informasi Geospasial">
+                <input type="radio" name="basemap-select" value="big_rbi">
+                <span class="popover-item-label">
+                    <span class="popover-item-title">
+                        <span>Peta Dasar RBI (BIG)</span>
+                        <span class="badge-popover-rec">Resmi BIG</span>
+                    </span>
+                    <span class="popover-item-desc">Server resmi Badan Informasi Geospasial Indonesia</span>
+                </span>
+            </label>
+            <label class="popover-item" title="Esri Light Gray Canvas - Bersih dan kontras tinggi">
+                <input type="radio" name="basemap-select" value="gray" checked>
+                <span class="popover-item-label">
+                    <span class="popover-item-title">
+                        <span>Esri Light Gray</span>
+                        <span class="badge-popover-official">Default</span>
+                    </span>
+                    <span class="popover-item-desc">Minimalis & kontras terbaik untuk grid RBI</span>
+                </span>
+            </label>
+            <label class="popover-item"
+                title="Esri World Streets - Peta jalan raya komprehensif bebas blokir tanpa API key">
+                <input type="radio" name="basemap-select" value="streets">
+                <span class="popover-item-label">
+                    <span class="popover-item-title">
+                        <span>Peta Jalan (Esri Streets)</span>
+                        <span class="badge-popover-rec">Bebas Blokir</span>
+                    </span>
+                    <span class="popover-item-desc">Peta jalan & toponimi lengkap (pengganti OSM)</span>
+                </span>
+            </label>
+
+            <div class="popover-section-label">Citra Satelit & Relief</div>
+            <label class="popover-item"
+                title="Esri World Imagery Hybrid - Citra Satelit resolusi tinggi dilengkapi batas dan label tempat">
+                <input type="radio" name="basemap-select" value="sat">
+                <span class="popover-item-label">
+                    <span class="popover-item-title">
+                        <span>Citra Satelit + Label</span>
+                        <span class="badge-popover-official">Hybrid</span>
+                    </span>
+                    <span class="popover-item-desc">Foto udara resolusi tinggi dengan batas & toponimi</span>
+                </span>
+            </label>
+            <label class="popover-item" title="Esri World Imagery Pure - Citra Satelit alami tanpa teks label">
+                <input type="radio" name="basemap-select" value="sat_pure">
+                <span class="popover-item-label">
+                    <span class="popover-item-title">
+                        <span>Citra Satelit Alami</span>
+                    </span>
+                    <span class="popover-item-desc">Foto udara alami murni tanpa teks overlay</span>
+                </span>
+            </label>
+            <label class="popover-item"
+                title="Esri World Topo Map - Menampilkan kontur elevasi pegunungan dan bentang alam">
+                <input type="radio" name="basemap-select" value="topo">
+                <span class="popover-item-label">
+                    <span class="popover-item-title">
+                        <span>Peta Topografi & Kontur</span>
+                    </span>
+                    <span class="popover-item-desc">Kontur elevasi & bentang alam fisiografis</span>
+                </span>
+            </label>
+
+            <div class="popover-section-label">Tematik & Kartografi</div>
+            <label class="popover-item"
+                title="Esri Dark Gray - Mode gelap resmi tanpa API key untuk visualisasi kontras tinggi">
+                <input type="radio" name="basemap-select" value="dark">
+                <span class="popover-item-label">
+                    <span class="popover-item-title">
+                        <span>Mode Gelap (Dark Gray)</span>
+                        <span class="badge-popover-official">Dark</span>
+                    </span>
+                    <span class="popover-item-desc">Mode gelap resmi Esri tanpa perlu API key</span>
+                </span>
+            </label>
+            <label class="popover-item" title="National Geographic World Map - Kartografi klasik fisik & politik">
+                <input type="radio" name="basemap-select" value="natgeo">
+                <span class="popover-item-label">
+                    <span class="popover-item-title">
+                        <span>National Geographic</span>
+                    </span>
+                    <span class="popover-item-desc">Gaya kartografi fisik & politik klasik NatGeo</span>
+                </span>
+            </label>
+        </div>
+
+        <!-- EXPANDABLE SEARCH BOX GEOCODER -->
+        <div id="geocoder-popover" class="floating-search-popover">
+            <div class="search-input-wrapper">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="custom-geocoder-input"
+                    placeholder="Cari wilayah atau ketik koordinat (lat, lon)..." autocomplete="off">
+                <button id="btn-clear-geocoder-search" title="Hapus Pencarian">&times;</button>
+            </div>
+            <div id="geocoder-results-dropdown" class="geocoder-results-dropdown"></div>
+        </div>
+
+        <div id="timeline-control" class="timeline-control">
+            <button id="btn-play-timeline" title="Putar Riwayat">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+            </button>
+            <input type="range" id="timeline-slider" min="0" max="0" value="0">
+            <span id="timeline-label">Memproses...</span>
+        </div>
+
+        <div id="map-legend" class="map-legend collapsed" title="Klik untuk memperluas Legenda dan Gaya Peta">
+            <div class="legend-header">
+                <h4>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <circle cx="12" cy="12" r="4"></circle>
+                    </svg>Legenda &amp; Gaya Peta
+                </h4>
+                <div class="legend-actions">
+                    <button type="button" id="btn-collapse-legend" class="legend-tool-btn"
+                        title="Perluas Legenda dan Gaya Peta">
+                        <svg id="icon-collapse-legend" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="18 15 12 9 6 15"></polyline>
+                        </svg>
+                    </button>
+                    <button type="button" id="btn-close-legend" class="legend-tool-btn"
+                        title="Tutup Legenda dan Gaya Peta">&times;</button>
+                </div>
+            </div>
+
+            <!-- KONTROL GAYA & SIMBOLOGI PETA (DIPINDAHKAN KE LEGENDA) -->
+            <div class="legend-styling-section" id="legend-styling-section">
+                <!-- MODE PEWARNAAN -->
+                <div class="legend-style-row" id="group-filter-mode-warna">
+                    <div class="legend-style-label">
+                        <span>Mode Pewarnaan</span>
+                        <span class="symbology-instant-badge">Live</span>
+                    </div>
+                    <select id="legend-mode-warna-select" class="legend-mode-select">
+                        <option value="default" selected>Default (Biru Seragam)</option>
+                        <option value="skala">Skala Peta (Hierarki Visual)</option>
+                        <option value="tahun">Tahun Pembuatan (Gradasi Waktu)</option>
+                        <option value="metode">Metode Pembuatan</option>
+                        <option value="mutakhir">Status Kemutakhiran (Biner)</option>
+                    </select>
+                </div>
+
+                <!-- TRANSPARANSI LAYER -->
+                <div class="legend-style-row" id="group-filter-opacity">
+                    <div class="legend-style-label">
+                        <span>Transparansi Layer</span>
+                        <span class="opacity-slider-value" id="label-polygon-opacity">45%</span>
+                    </div>
+                    <div class="opacity-slider-container">
+                        <span style="font-size: 9px; color: #94a3b8;">10%</span>
+                        <input type="range" id="slider-polygon-opacity" min="10" max="90" value="45" step="5"
+                            title="Geser untuk mengatur transparansi layer peta">
+                        <span style="font-size: 9px; color: #94a3b8;">90%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KELAS SIMBOLOGI WARNA AKTIF -->
+            <div id="legend-content"></div>
+        </div>
+
+        <div class="filter-panel" id="main-filter-panel">
+            <div class="panel-header-row">
+                <h3 id="panel-filter-title" class="panel-header-title">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2.5"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                    </svg>
+                    <span>Filter Indeks Peta RBI</span>
+                </h3>
+                <button type="button" id="btn-collapse-filter-panel" class="panel-collapse-toggle"
+                    title="Ciutkan Panel Filter">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- TABS SWITCHER INTERNAL PANEL (2 TAB: KRITERIA FILTER VS UPLOAD AOI) -->
+            <div class="filter-panel-tabs" id="filter-panel-tabs">
+                <button type="button" class="filter-tab-btn active" id="tab-btn-filter-data">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                    </svg>
+                    <span>Kriteria Filter</span>
+                    <span class="filter-tab-badge" id="filter-tab-count-badge" style="display: none;">0</span>
+                </button>
+                <button type="button" class="filter-tab-btn" id="tab-btn-filter-style">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <span>Upload AOI</span>
+                    <span class="filter-tab-badge" id="aoi-tab-active-badge" style="display: none;">AOI</span>
+                </button>
+            </div>
+
+            <!-- TAB 1: KRITERIA FILTER -->
+            <div id="panel-tab-content-filter" class="tab-content">
+                <!-- 1. LAYER SELECTION -->
+                <div class="filter-group" id="group-filter-layer">
+                    <label for="filter-mode-layer" style="color: #1565c0; font-weight: 700;">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                            <polyline points="2 17 12 22 22 17"></polyline>
+                            <polyline points="2 12 12 17 22 12"></polyline>
+                        </svg>Layer Indeks
+                    </label>
+                    <select id="filter-mode-layer">
+                        <option value="termutakhir" selected>Indeks RBI</option>
+                        <option value="lengkap">Indeks RBI (Riwayat)</option>
+                    </select>
+                </div>
+
+                <!-- 2. MASTER QUICK TOGGLE: STATUS DATA TERMUTAKHIR (OPSI A: DI ATAS SKALA & TAHUN) -->
+                <div class="filter-group filter-mutakhir-banner-group" id="group-filter-status">
+                    <div class="mutakhir-card-box" id="mutakhir-card-trigger">
+                        <div class="mutakhir-info">
+                            <div class="mutakhir-title-row">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path>
+                                    <path d="m9 12 2 2 4-4"></path>
+                                </svg>
+                                <span class="mutakhir-main-title" id="mutakhir-badge-label">Hanya Data Termutakhir</span>
+                                <span class="mutakhir-tag-badge">&lt; 5 Thn</span>
+                            </div>
+                        </div>
+                        <label class="switch-container switch-mutakhir-master" for="switch-mutakhir"
+                            title="Aktifkan untuk menyaring hanya data berstatus Termutakhir (< 5 tahun)">
+                            <span class="switch">
+                                <input type="checkbox" id="switch-mutakhir">
+                                <span class="slider"></span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 3. FILTER SKALA PETA (FULL WIDTH, BERSIH & TIDAK TERPOTONG) -->
+                <div class="filter-group" id="group-filter-skala">
+                    <label for="btn-dropdown-skala">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21.3 8.7 8.7 21.3c-.4.4-1 .4-1.4 0l-6-6c-.4-.4-.4-1 0-1.4L13.9 1.3c.4-.4 1-.4 1.4 0l6 6c.4.4.4 1 0 1.4z"></path>
+                            <path d="m14.5 4.5-2 2"></path>
+                            <path d="m11.5 7.5-3 3"></path>
+                            <path d="m8.5 10.5-2 2"></path>
+                        </svg>Skala Peta
+                    </label>
+                    <div class="custom-dropdown" id="dropdown-skala-wrapper">
+                        <button type="button" class="dropdown-btn" id="btn-dropdown-skala">
+                            <span class="dropdown-btn-text" id="label-dropdown-skala">Semua Skala</span>
+                            <span class="arrow">▼</span>
+                        </button>
+                        <div id="scale-checkboxes-container" class="dropdown-content">
+                            <div style="font-size:11px; color:#888; font-style:italic; padding:6px;">Menunggu data...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. FILTER TAHUN PEMBUATAN -->
+                <div class="filter-group" id="group-filter-tahun">
+                    <label for="btn-dropdown-tahun">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg><span id="label-text-filter-tahun">Tahun Pembuatan</span>
+                    </label>
+                    <div class="custom-dropdown" id="dropdown-tahun-wrapper">
+                        <button type="button" class="dropdown-btn" id="btn-dropdown-tahun">
+                            <span class="dropdown-btn-text" id="label-dropdown-tahun">Semua Tahun</span>
+                            <span class="arrow">▼</span>
+                        </button>
+                        <div id="year-checkboxes-container" class="dropdown-content">
+                            <div style="font-size:11px; color:#888; font-style:italic; padding:6px;">Menunggu data...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. FILTER KHUSUS INDEKS DG DASAR (HIDDEN DEFAULT) -->
+                <div class="filter-group" id="group-filter-jenis-dg" style="display: none;">
+                    <label for="filter-jenis-dg">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="2" y1="12" x2="22" y2="12"></line>
+                            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                        </svg>Jenis DG
+                    </label>
+                    <select id="filter-jenis-dg">
+                        <option value="all">Semua Jenis DG</option>
+                    </select>
+                </div>
+
+                <div class="filter-group" id="group-filter-resolusi" style="display: none;">
+                    <label for="filter-resolusi">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                            <path d="M7 7h.01M17 7h.01M7 17h.01M17 17h.01"></path>
+                        </svg>Resolusi Spasial
+                    </label>
+                    <select id="filter-resolusi">
+                        <option value="all">Semua Resolusi</option>
+                    </select>
+                </div>
+
+                <!-- 5. METODE PEMBUATAN -->
+                <div class="filter-group" id="group-filter-metode">
+                    <label for="btn-dropdown-metode">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                        </svg>Metode Pembuatan
+                    </label>
+                    <div class="custom-dropdown" id="dropdown-metode-wrapper">
+                        <button type="button" class="dropdown-btn" id="btn-dropdown-metode">
+                            <span class="dropdown-btn-text" id="label-dropdown-metode">Semua Data</span>
+                            <span class="arrow">▼</span>
+                        </button>
+                        <div id="method-checkboxes-container" class="dropdown-content">
+                            <div style="font-size:11px; color:#888; font-style:italic; padding:6px;">Menunggu data...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 7. ACTION BAR TERPADU (TAMPILKAN + RESET 1 BARIS) -->
+                <div class="filter-action-row">
+                    <div class="filter-group" id="group-btn-apply" style="flex: 1;">
+                        <button id="btn-apply-filter" class="apply-filter-btn"
+                            title="Klik untuk memuat dan menampilkan data sesuai kriteria filter yang dipilih">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <span id="btn-apply-filter-text">Tampilkan Indeks Peta</span>
+                        </button>
+                    </div>
+                    <div class="filter-group" id="group-btn-reset">
+                        <button id="btn-clear-all-filters" class="clear-filter-btn" title="Reset Semua Filter">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="1 4 1 10 7 10"></polyline>
+                                <polyline points="23 20 23 14 17 14"></polyline>
+                                <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 8. KARTU STATISTIK TOTAL LUAS DARATAN TERFILTER -->
+                <div class="stats-box" id="group-stats-box">
+                    <div id="stats-title-label" class="stats-title">Total Luas Terfilter</div>
+                    <div id="total-luas" class="stats-value">0 km²</div>
+                </div>
+
+                <!-- 9. LINK CEPAT KE PENGATURAN GAYA & SIMBOLOGI -->
+                <div class="legend-quick-callout" onclick="focusAndOpenLegend();"
+                    title="Klik untuk membuka dan mengatur mode pewarnaan serta transparansi layer di panel legenda peta">
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <span style="font-size: 13px;">🎨</span>
+                        <div>
+                            <div style="font-weight: 700; color: #1e40af; font-size: 11px;">Gaya &amp; Simbologi</div>
+                        </div>
+                    </div>
+                    <span style="color: #2563eb; font-weight: 700; font-size: 10.5px; white-space: nowrap;">Buka Legenda &rsaquo;</span>
+                </div>
+
+                <!-- 10. STATUS & SYNC FOOTER -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 7px; padding-top: 6px; border-top: 1px dashed #e2e8f0;">
+                    <div id="status-loading" class="loading-tag" style="margin-top: 0;">Filter siap ditentukan.</div>
+                    <button id="btn-force-sync" class="sync-data-btn"
+                        title="Sinkronkan ulang data langsung dari server BIG">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+                        </svg>Sinkronkan
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAB 2: UPLOAD AOI -->
+            <div id="panel-tab-content-style" class="tab-content" style="display: none;">
+                <div class="filter-group" id="group-upload-aoi" style="margin-top: 2px;">
+                    <input type="file" id="file-aoi-input" accept=".shp,.zip,.kml,.geojson,.json"
+                        style="display: none;" />
+
+                    <!-- KARTU DRAG & DROP / KLIK UPLOAD AOI -->
+                    <div class="upload-aoi-card" id="drop-zone-aoi" onclick="document.getElementById('file-aoi-input').click();">
+                        <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <div class="upload-title">Unggah Area of Interest (AOI)</div>
+                        <div class="upload-desc">Klik atau seret berkas spasial ke sini</div>
+                        <div class="upload-formats">
+                            <span class="upload-format-badge">.ZIP (SHP)</span>
+                            <span class="upload-format-badge">.GEOJSON</span>
+                            <span class="upload-format-badge">.KML</span>
+                        </div>
+                    </div>
+
+                    <button id="btn-trigger-upload" class="upload-aoi-btn"
+                        title="Pilih berkas AOI dari komputer">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>Pilih Berkas Spasial
+                    </button>
+
+                    <div id="aoi-crs-note"
+                        style="margin-top: 8px; font-size: 10.5px; color: #475569; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; display: flex; align-items: flex-start; gap: 7px; line-height: 1.45;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.5"
+                            stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 1px;">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="16" x2="12" y2="12"></line>
+                            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                        </svg>
+                        <span><strong>Sistem Proyeksi:</strong> Disarankan <strong>EPSG:3857</strong> (Web Mercator) atau <strong>EPSG:4326</strong> (WGS 84). Berkas .zip harus memuat file .shp, .shx, dan .dbf.</span>
+                    </div>
+
+                    <button id="btn-reopen-aoi-result" class="reopen-result-btn"
+                        style="display: none; align-items: center; justify-content: center; gap: 6px; margin-top: 8px;">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                            <line x1="8" y1="21" x2="16" y2="21"></line>
+                            <line x1="12" y1="17" x2="12" y2="21"></line>
+                        </svg>Lihat Hasil Analisis AOI
+                    </button>
+                </div>
+
+                <div id="spatial-badge" class="spatial-filter-badge" style="margin-top: 10px;">
+                    <div style="display: flex; align-items: center; gap: 6px; overflow: hidden; min-width: 0;">
+                        <span style="font-size: 13px;">📍</span>
+                        <span id="spatial-badge-text"
+                            style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Filter wilayah aktif</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+                        <button id="btn-view-spatial-summary" class="badge-btn-summary"
+                            title="Lihat Ringkasan Ketersediaan Data Spasial">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="20" x2="18" y2="10"></line>
+                                <line x1="12" y1="20" x2="12" y2="4"></line>
+                                <line x1="6" y1="20" x2="6" y2="14"></line>
+                            </svg>Ringkasan
+                        </button>
+                        <button id="btn-badge-download" class="badge-btn-download"
+                            title="Unduh data indeks wilayah ini (Shapefile / GeoJSON)">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>Unduh
+                        </button>
+                        <button id="btn-reset-spatial" class="badge-btn-reset" title="Hapus filter wilayah/AOI">✕ Hapus</button>
+                    </div>
+                </div>
+
+                <!-- PANDUAN PENGGUNAAN AOI -->
+                <div style="margin-top: 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; font-size: 11px; color: #475569; line-height: 1.5;">
+                    <div style="font-weight: 700; color: #1e293b; margin-bottom: 5px; display: flex; align-items: center; gap: 5px;">
+                        <span>💡</span> <span>Panduan Fitur AOI</span>
+                    </div>
+                    <ul style="margin: 0; padding-left: 16px;">
+                        <li>Gunakan AOI untuk menyaring lembar peta RBI yang bersinggungan dengan batas wilayah proyek Anda.</li>
+                        <li>Peta otomatis melakukan <i>zoom</i> dan menghitung statistik ketersediaan data lembar peta.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- FLOATING DOCK BUTTON (TAMPIL KETIKA PANEL DICIIUTKAN) -->
+        <button type="button" id="btn-expand-filter-panel" class="floating-filter-dock-btn"
+            title="Buka Panel Filter &amp; Pengaturan">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+            </svg>
+            <span>Filter Peta</span>
+            <span class="dock-badge" id="dock-filter-badge" style="display: none;">0</span>
+        </button>
+    </div>
+
+    <!-- PANEL BAWAH DENGAN SEARCH BOX (COLLAPSED DEFAULT) -->
+    <div class="bottom-panel collapsed" id="main-bottom-panel">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <button id="btn-toggle-bottom-panel" class="toggle-collapse-btn"
+                    title="Tampilkan Daftar Paket Pekerjaan">
+                    <span id="icon-collapse-panel">▲</span> <span id="text-collapse-panel">Perluas</span>
+                </button>
+                <div class="list-title" id="list-counter">Daftar Paket Pekerjaan (0)</div>
+            </div>
+            <div>
+                <input type="text" id="job-search-input" placeholder="Cari paket pekerjaan, sumber data, atau metode..."
+                    class="job-search-box">
+            </div>
+        </div>
+
+        <ul id="job-list-container" class="work-list-rows"
+            title="Klik baris ini untuk memfilter data berdasarkan paket pekerjaan dan spesifikasinya. Klik kembali untuk mereset hasil filter">
+            <li style="padding: 12px; color: #888; font-style: italic;">Menunggu data terfilter...</li>
+        </ul>
+    </div>
+
+    <!-- MODAL INFORMASI MASTER -->
+    <div class="modal-overlay" id="info-modal">
+        <div class="modal-content">
+            <button class="modal-close-btn" id="close-info-btn">&times;</button>
+            <h4 style="display: flex; align-items: center; gap: 8px; color: #1976d2;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>Informasi & Rekapitulasi Data
+            </h4>
+            <div id="info-desc-rbi">
+                <p><strong>Indeks RBI</strong> merupakan indeks peta yang menunjukkan ketersedian Peta Rupabumi
+                    Indonesia
+                    multi skala yang disusun tanpa ada tumpang tindih data.</p>
+                <p><strong>Indeks RBI (Riwayat)</strong> merupakan indeks peta yang menunjukkan riwayat ketersedian Peta
+                    Rupabumi Indonesia multi skala dan multi temporal.</p>
+            </div>
+
+            <p><strong id="info-table-title">Tabel Ketersediaan Indeks RBI</strong></p>
+
+            <!-- ACTION BAR: TOMBOL GENERATE REKAP & TOGGLE 5 TAHUN & EKSPOR -->
+            <div
+                style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 10px 0 8px 0;">
+                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                    <button type="button" id="btn-generate-recap" class="btn-generate-recap">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                        </svg>
+                        <span id="btn-generate-recap-text">Hitung Statistik Ketersediaan</span>
+                    </button>
+                    <button type="button" id="btn-export-recap-csv" class="btn-recap-secondary" disabled
+                        title="Ekspor data tabel ketersediaan ke berkas CSV (Excel)">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>Ekspor CSV</span>
+                    </button>
+                    <button type="button" id="btn-copy-recap-table" class="btn-recap-secondary" disabled
+                        title="Salin seluruh tabel ke clipboard untuk ditempel ke Excel/Word">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span>Salin</span>
+                    </button>
+                </div>
+
+                <!-- TOGGLE DEDIKASI REKAP TERMUTAKHIR -->
+                <div id="recap-toggle-container"
+                    style="margin: 0; background: #f8fafc; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 6px; display: flex; align-items: center;">
+                    <div class="switch-container" style="border: none; padding: 0; background: transparent;">
+                        <span class="switch-label-text" style="font-size: 11.5px; font-weight: 600; color: #334155;">
+                            Hanya Data Termutakhir (&lt; 5 Tahun)
+                        </span>
+                        <label class="switch" style="margin-left: 8px;">
+                            <input type="checkbox" id="switch-recap-mutakhir">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- REKAP KPI SUMMARY CARDS CONTAINER -->
+            <div id="recap-kpi-container" class="recap-kpi-grid" style="display: none;">
+                <div class="recap-kpi-card">
+                    <div class="recap-kpi-label">Luas Terpetakan</div>
+                    <div class="recap-kpi-value" id="kpi-recap-luas">-</div>
+                    <div class="recap-kpi-sub" id="kpi-recap-luas-sub">0% Total Indonesia</div>
+                </div>
+                <div class="recap-kpi-card">
+                    <div class="recap-kpi-label">Skala Tersedia</div>
+                    <div class="recap-kpi-value" id="kpi-recap-skala-count">-</div>
+                    <div class="recap-kpi-sub">Multi Skala Standar BIG</div>
+                </div>
+                <div class="recap-kpi-card">
+                    <div class="recap-kpi-label">Cakupan Tertinggi</div>
+                    <div class="recap-kpi-value" id="kpi-recap-top-skala">-</div>
+                    <div class="recap-kpi-sub" id="kpi-recap-top-pct">-</div>
+                </div>
+            </div>
+
+            <!-- REKAP PROGRESS BAR CONTAINER -->
+            <div id="recap-progress-container"
+                style="display: none; margin: 8px 0 10px 0; background: #f1f5f9; border-radius: 6px; padding: 8px 12px; border: 1px solid #e2e8f0;">
+                <div
+                    style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: #1e293b; margin-bottom: 5px;">
+                    <span id="recap-progress-text" style="display: flex; align-items: center; gap: 6px;">
+                        <span class="recap-spinner"></span> Mengakses server BIG...
+                    </span>
+                    <span id="recap-progress-percent">0%</span>
+                </div>
+                <div style="height: 6px; width: 100%; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+                    <div id="recap-progress-bar"
+                        style="height: 100%; width: 0%; background: linear-gradient(90deg, #1976d2, #0284c7); transition: width 0.2s ease;">
+                    </div>
+                </div>
+            </div>
+
+            <p id="info-recap-footnote-1" style="font-size: 10px; color:#c62828; font-style: italic; margin-top:-2px;">
+                Tabel rekapitulasi di bawah ini dihitung dari data ketersediaan termutakhir nasional untuk menjamin
+                keakuratan statistik spasial bebas tumpang tindih.</p>
+
+            <table class="recap-table">
+                <thead id="recap-table-head">
+                    <tr>
+                        <th>Skala</th>
+                        <th class="text-right">Luas Daratan* km²</th>
+                        <th class="text-center">% Ketersediaan**</th>
+                        <th class="text-center" style="width: 50px;" title="Filter skala ini langsung pada peta">Peta
+                        </th>
+                    </tr>
+                </thead>
+                <tbody id="recap-table-body">
+                    <tr>
+                        <td colspan="4" class="text-center"
+                            style="padding: 24px 16px; color: #64748b; font-size: 12px; background: #f8fafc;">
+                            <div style="font-weight: 700; color: #334155; margin-bottom: 4px; font-size: 13px;">
+                                Statistik Belum Dihitung</div>
+                            <div style="color: #64748b; font-size: 11.5px;">Klik tombol <b>"Hitung Statistik
+                                    Ketersediaan"</b> di atas untuk menghitung data statistik ketersediaan nasional dari
+                                server BIG.</div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <p style="font-size: 10px; color:#666; margin-top:-5px;">* Luas daratan berdasarkan geometri batas
+                administrasi edisi Juni 2026 yang dihitung menggunakan metode geodesic dalam sistem proyeksi cylindrical
+                equal area.</p>
+            <p style="font-size: 10px; color:#666; margin-top:-5px;">** % Ketersedian dihitung terhadap total luas
+                daratan nasional (1.890.179,12 km²).</p>
+
+            <div class="modal-footer">
+                &copy; 2026 Badan Informasi Geospasial. Hak Cipta Dilindungi Undang-Undang.<br>
+                Informasi lebih lanjut dapat menghubungi Direktorat Pemetaan Rupabumi Wilayah Darat atau email ke: <a
+                    href="mailto:info.prwd@big.go.id">info.prwd@big.go.id</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PERINGATAN KONFIRMASI UNDUH DATA -->
+    <div class="modal-overlay" id="download-confirm-modal">
+        <div class="modal-content" style="max-width: 480px;">
+            <button class="modal-close-btn" onclick="closeModal('download-confirm-modal')">&times;</button>
+            <h4 style="display: flex; align-items: center; gap: 8px; color: #1976d2;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>Unduh Indeks Peta
+            </h4>
+            <p style="margin-bottom: 8px;">Dengan mengunduh data geospasial ini, pengguna dianggap telah memahami dan
+                menyetujui <a href="javascript:void(0)" id="link-terms-conditions"
+                    style="color: #1976d2; font-weight: bold; text-decoration: underline;">Syarat dan Ketentuan</a>
+                penggunaan data terbuka BIG yang berlaku.</p>
+
+            <!-- BANNER PERINGATAN STREAMING MASIH BERJALAN -->
+            <div id="download-streaming-warning"
+                style="display: none; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 11.5px; color: #92400e; line-height: 1.45;">
+                <div style="font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 3px;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    <span>Pengunduhan Data dari Server Masih Berjalan</span>
+                </div>
+                <div id="download-streaming-warning-text">
+                    Server BIG sedang mengirim sisa lembar peta. Anda dapat mengunduh data yang sudah selesai dimuat saat ini, atau menunggu hingga proses unduhan selesai 100%.
+                </div>
+            </div>
+
+            <div
+                style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; margin: 12px 0; font-size: 12px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                    <span style="color: #64748b;">Cakupan Data:</span>
+                    <strong id="download-modal-scope" style="color: #0f172a;">Data Terfilter di Peta</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                    <span style="color: #64748b;">Filter Terpilih:</span>
+                    <strong id="download-modal-filter-info" style="color: #475569; font-size: 11px;">Semua Data</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: #64748b;">Jumlah Fitur Indeks:</span>
+                    <strong id="download-modal-count" style="color: #0284c7;">0 Lembar Peta</strong>
+                </div>
+            </div>
+
+            <div style="font-weight: 600; font-size: 11.5px; color: #334155; margin-bottom: 6px;">Pilih Format Unduhan:
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                <button type="button" class="aoi-btn-primary" id="btn-do-download-shp"
+                    style="background: #16a34a; margin-bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px;"
+                    title="Unduh format ESRI Shapefile (.zip)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path
+                            d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+                        </path>
+                    </svg>
+                    <span>Shapefile (.zip)</span>
+                </button>
+                <button type="button" class="aoi-btn-primary" id="btn-do-download-geojson"
+                    style="background: #0284c7; margin-bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px;"
+                    title="Unduh format GeoJSON (.geojson)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="16 18 22 12 16 6"></polyline>
+                        <polyline points="8 6 2 12 8 18"></polyline>
+                    </svg>
+                    <span>GeoJSON (.geojson)</span>
+                </button>
+            </div>
+            <button class="aoi-btn-secondary" onclick="closeModal('download-confirm-modal')">Batal</button>
+        </div>
+    </div>
+
+    <!-- MODAL PENJELASAN SYARAT DAN KETENTUAN DATA TERBUKA -->
+    <div class="modal-overlay" id="terms-detail-modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <button class="modal-close-btn" onclick="closeModal('terms-detail-modal')">&times;</button>
+            <h4 style="display: flex; align-items: center; gap: 8px; color: #1976d2;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1976d2" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>Syarat & Ketentuan Penggunaan Data Terbuka
+            </h4>
+            <p>Penggunaan data geospasial terbuka yang disediakan oleh Badan Informasi Geospasial (BIG) diatur
+                berdasarkan ketentuan berikut:</p>
+            <ul style="font-size: 12px; color: #444; line-height: 1.6; padding-left: 18px; margin-bottom: 15px;">
+                <li><strong>Atribusi dan Sumber Data:</strong> Pengguna wajib mencantumkan sumber data secara jelas
+                    (*Badan Informasi Geospasial / BIG*) pada setiap produk turunan, peta, artikel ilmiah, atau aplikasi
+                    yang dipublikasikan.</li>
+                <li><strong>Hak Penggunaan:</strong> Data dapat dimanfaatkan, diolah, diintegrasikan, serta
+                    didistribusikan kembali secara bebas untuk keperluan pendidikan, penelitian, maupun
+                    komersial/non-komersial.</li>
+                <li><strong>Batas Tanggung Jawab (Disclaimer):</strong> Data disediakan "apa adanya" (*as-is*). BIG
+                    tidak bertanggung jawab atas kerugian, kesalahan analisis, atau dampak hukum yang timbul dari
+                    interpretasi dan penggunaan data oleh pihak ketiga.</li>
+                <li><strong>Larangan Komersialisasi Data Mentah:</strong> Pengguna dilarang memperjualbelikan data
+                    mentah ini secara langsung tanpa memberikan nilai tambah (*value-added products*).</li>
+            </ul>
+            <div style="text-align: right;">
+                <button class="aoi-btn-secondary" onclick="closeModal('terms-detail-modal')"
+                    style="width: auto; padding: 8px 20px;">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PRIVASI AOI -->
+    <div class="modal-overlay" id="aoi-privacy-modal">
+        <div class="modal-content" style="max-width: 440px;">
+            <button class="modal-close-btn" onclick="closeModal('aoi-privacy-modal')">&times;</button>
+            <h4 style="display: flex; align-items: center; gap: 8px; color: #0288d1;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0288d1" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>Keamanan & Privasi Data AOI
+            </h4>
+            <p>Untuk menjaga keamanan dan kerahasiaan data Anda, file AOI yang diunggah <strong>tidak akan dikirim ke
+                    server BIG</strong>.</p>
+            <p>Seluruh proses analisis spasial (<i>intersect</i> & kalkulasi area) sepenuhnya diproses secara lokal di
+                dalam browser komputer/perangkat Anda (<i>Client-Side Processing</i>).</p>
+            <p
+                style="font-size: 11.5px; color: #0369a1; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 6px; padding: 7px 10px; margin-top: 10px; line-height: 1.4;">
+                💡 <strong>Catatan Proyeksi:</strong> Pastikan file AOI yang diunggah menggunakan sistem proyeksi
+                <strong>Web Mercator (EPSG:3857)</strong> agar hasil kalkulasi dan penempatan posisi di atas peta
+                akurat.
+            </p>
+            <div class="aoi-action-card">
+                <button class="aoi-btn-primary" id="btn-agree-aoi">Setuju & Lanjutkan Analisis</button>
+                <button class="aoi-btn-secondary" onclick="closeModal('aoi-privacy-modal')">Batal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL INFORMASI PENGEMBANGAN DASHBOARD INDEKS DG DASAR -->
+    <div class="modal-overlay" id="dg-under-development-modal">
+        <div class="modal-content" style="max-width: 480px;">
+            <button class="modal-close-btn" onclick="closeModal('dg-under-development-modal')">&times;</button>
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+                <div
+                    style="width: 38px; height: 38px; border-radius: 8px; background: #fef3c7; border: 1px solid #fde68a; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                </div>
+                <div>
+                    <h4 style="margin: 0; font-size: 15px; color: #92400e; font-weight: 700;">Dashboard Masih Dalam
+                        Pengembangan</h4>
+                    <span style="font-size: 11px; color: #b45309; font-weight: 500;">Akses Belum Dibuka untuk
+                        Umum</span>
+                </div>
+            </div>
+
+            <p style="font-size: 12.5px; color: #334155; line-height: 1.55; margin-bottom: 10px;">
+                Dashboard <strong>Indeks Data Geospasial Dasar (DG Dasar)</strong> saat ini sedang dalam proses
+                integrasi data katalog dan pengujian internal. Fitur ini <strong>belum dapat diakses untuk
+                    umum</strong>.
+            </p>
+            <p style="font-size: 11.5px; color: #64748b; line-height: 1.5; margin-bottom: 16px;">
+                Silakan gunakan <strong>Dashboard Indeks Peta RBI</strong> untuk mencari dan mengunduh informasi
+                ketersediaan data geospasial.
+            </p>
+
+            <div class="aoi-action-card" style="display: flex; justify-content: center; align-items: center; margin-top: 16px; padding: 12px;">
+                <button class="aoi-btn-primary" onclick="closeModal('dg-under-development-modal')"
+                    style="width: auto; padding: 9px 28px; font-size: 12px; background: #0284c7; font-weight: 600; margin-bottom: 0; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3);">
+                    Kembali ke Indeks Peta RBI
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL HASIL ANALISIS SPASIAL & AOI (FLOATING NON-BLOCKING CARD) -->
+    <div class="modal-overlay" id="aoi-result-modal">
+        <div class="modal-content" id="spatial-summary-card">
+            <div class="modal-header-actions">
+                <button type="button" id="btn-collapse-spatial-card" class="modal-tool-btn"
+                    title="Kecilkan / Perluas Panel">
+                    <svg id="icon-collapse-spatial" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+                <button type="button" class="modal-tool-btn" onclick="closeModal('aoi-result-modal')"
+                    title="Tutup Panel">&times;</button>
+            </div>
+            <h4 id="spatial-modal-title"
+                style="display: flex; align-items: center; gap: 8px; color: #0284c7; margin: 0 0 4px 0; padding-right: 60px; padding-bottom: 8px; border-bottom: 1.5px solid #e2e8f0; font-size: 14.5px;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                    <polyline points="2 17 12 22 22 17"></polyline>
+                    <polyline points="2 12 12 17 22 12"></polyline>
+                </svg><span id="spatial-modal-title-text">Ringkasan Ketersediaan Data Spasial</span>
+            </h4>
+            <div id="spatial-modal-subtitle"
+                style="font-size: 11.5px; color: #64748b; margin-bottom: 14px; font-weight: 500;">
+                Wilayah Pencarian: <strong id="spatial-modal-loc-name" style="color: #0f172a;">-</strong>
+            </div>
+
+            <div id="aoi-result-text">Memproses perbandingan dengan layer data...</div>
+
+            <!-- KOTAK AKSI UNDUH INDEKS TERFILTER SPASIAL -->
+            <div id="spatial-download-box"
+                style="margin-top: 14px; padding: 10px 12px; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <div
+                        style="display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 11.5px; color: #166534;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>Unduh Indeks Terpilih (AOI)</span>
+                    </div>
+                    <span id="download-feature-count-badge"
+                        style="font-size: 10.5px; font-weight: 700; background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; padding: 2px 7px; border-radius: 10px;">0
+                        Lembar</span>
+                </div>
+                <div style="font-size: 11px; color: #374151; margin-bottom: 8px; line-height: 1.35;">
+                    Unduh seluruh data indeks peta yang tercakup dalam area pencarian/AOI ini:
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <button type="button" id="btn-download-spatial-shp" class="aoi-btn-primary"
+                        style="margin-bottom: 0; background: #16a34a; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; font-size: 11.5px;"
+                        title="Unduh format ESRI Shapefile (.zip)">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path
+                                d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+                            </path>
+                        </svg>
+                        <span>Shapefile (.zip)</span>
+                    </button>
+                    <button type="button" id="btn-download-spatial-geojson" class="aoi-btn-primary"
+                        style="margin-bottom: 0; background: #0284c7; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; font-size: 11.5px;"
+                        title="Unduh format GeoJSON (.geojson)">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="16 18 22 12 16 6"></polyline>
+                            <polyline points="8 6 2 12 8 18"></polyline>
+                        </svg>
+                        <span>GeoJSON (.geojson)</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="aoi-action-card" style="margin-top: 10px;">
+                <button class="aoi-btn-secondary" id="btn-copy-aoi-summary"
+                    style="margin-bottom: 8px; border: 1px dashed #0284c7; color: #0284c7; background: #f0f9ff; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 6px;"
+                    title="Salin ringkasan ke clipboard">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>Salin Ringkasan Analisis
+                </button>
+                <div
+                    style="font-size: 11px; font-weight: bold; color: #555; margin-bottom: 8px; text-transform: uppercase;">
+                    Hubungi Layanan Geospasial BIG:</div>
+
+                <a id="btn-wa-akses" href="#" target="_blank" class="btn-link-wa"
+                    style="display: flex; align-items: center; justify-content: center; gap: 6px;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                        <path
+                            d="M17.472 14.382c-.301-.15-1.78-.879-2.056-.98-.276-.1-.477-.15-.678.15-.2.301-.778.98-.954 1.18-.175.2-.351.226-.652.075-.301-.15-1.272-.469-2.423-1.496-.895-.798-1.5-1.783-1.675-2.084-.176-.301-.019-.464.132-.614.136-.135.301-.351.452-.527.15-.175.2-.301.3-.502.1-.2.05-.376-.025-.527-.075-.15-.678-1.635-.929-2.238-.244-.588-.493-.508-.678-.518-.175-.009-.376-.011-.577-.011s-.527.075-.803.376c-.276.301-1.054 1.03-1.054 2.511 0 1.482 1.079 2.912 1.23 3.113.15.201 2.124 3.243 5.145 4.548.719.311 1.28.497 1.718.636.722.23 1.378.198 1.898.12.579-.087 1.78-.728 2.031-1.431.251-.703.251-1.306.176-1.431-.075-.125-.276-.201-.577-.351zM12.04 21.75C6.67 21.75 2.3 17.38 2.3 12.01c0-1.92.55-3.7 1.5-5.22L2.25 2.25l4.7 1.53c1.47-.86 3.18-1.36 5.09-1.36 5.37 0 9.74 4.37 9.74 9.74 0 5.37-4.37 9.59-9.74 9.59z" />
+                    </svg>Permohonan Akses Data RBI via WhatsApp
+                </a>
+                <a id="btn-wa-penyediaan" href="#" target="_blank" class="btn-link-wa"
+                    style="background:#fff3e0; color:#e65100; border:1px solid #ffcc80; display: none; align-items: center; justify-content: center; gap: 6px;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                        <path
+                            d="M17.472 14.382c-.301-.15-1.78-.879-2.056-.98-.276-.1-.477-.15-.678.15-.2.301-.778.98-.954 1.18-.175.2-.351.226-.652.075-.301-.15-1.272-.469-2.423-1.496-.895-.798-1.5-1.783-1.675-2.084-.176-.301-.019-.464.132-.614.136-.135.301-.351.452-.527.15-.175.2-.301.3-.502.1-.2.05-.376-.025-.527-.075-.15-.678-1.635-.929-2.238-.244-.588-.493-.508-.678-.518-.175-.009-.376-.011-.577-.011s-.527.075-.803.376c-.276.301-1.054 1.03-1.054 2.511 0 1.482 1.079 2.912 1.23 3.113.15.201 2.124 3.243 5.145 4.548.719.311 1.28.497 1.718.636.722.23 1.378.198 1.898.12.579-.087 1.78-.728 2.031-1.431.251-.703.251-1.306.176-1.431-.075-.125-.276-.201-.577-.351zM12.04 21.75C6.67 21.75 2.3 17.38 2.3 12.01c0-1.92.55-3.7 1.5-5.22L2.25 2.25l4.7 1.53c1.47-.86 3.18-1.36 5.09-1.36 5.37 0 9.74 4.37 9.74 9.74 0 5.37-4.37 9.59-9.74 9.59z" />
+                    </svg>Permohonan Penyediaan Peta Baru via WhatsApp
+                </a>
+
+                <button class="aoi-btn-secondary"
+                    style="margin-top: 6px; background: #0f766e; color: #ffffff; border: none; font-weight: 600;"
+                    onclick="closeModal('aoi-result-modal')">Tutup & Jelajahi Peta</button>
+            </div>
+            <div class="aoi-disclaimer" style="font-size: 10.5px; color: #888; margin-top: 10px; text-align: center;">
+                * Tautan di atas akan terhubung dengan WhatsApp Resmi Layanan BIG (+62 811-1195-005)
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast-notification">Ringkasan berhasil disalin ke papan klip!</div>
+
+    <!-- PUSTAKA EXTERNAL -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+    <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+    <script src="https://unpkg.com/shpjs@latest/dist/shp.js"></script>
+    <script src="https://unpkg.com/@mapbox/togeojson@0.16.0/togeojson.js"></script>
+    <script src="https://unpkg.com/@mapbox/shp-write@latest/shpwrite.js"></script>
+    <script>
+        if (typeof shpwrite === 'undefined') {
+            document.write('<script src="shpwrite_bundle.js"><\/script>');
+        }
+    </script>
+
+    <!-- DRIVER.JS SCRIPT -->
+    <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
+
+
+    <!-- MODUL JAVASCRIPT APLIKASI (URUTAN DEPENDENSI) -->
+    <script src="js/ui-panels.js"></script>
+    <script src="js/map-basemap.js"></script>
+    <script src="js/data/regions.js"></script>
+    <script src="js/geocoder.js"></script>
+    <script src="js/map-navigation.js"></script>
+    <script src="js/config-state.js"></script>
+    <script src="js/symbology-legend.js"></script>
+    <script src="js/cache.js"></script>
+    <script src="js/data-loader.js"></script>
+    <script src="js/recap.js"></script>
+    <script src="js/aoi-spatial.js"></script>
+    <script src="js/filters-timeline.js"></script>
+    <script src="js/map-render.js"></script>
+    <script src="js/export.js"></script>
+    <script src="js/tour.js"></script>
+    <script src="js/main.js"></script>
+</body>
+
+</html>

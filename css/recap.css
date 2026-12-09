@@ -1,0 +1,389 @@
+/* ==========================================================================
+   css/recap.css — Tabel Rekap Nasional, KPI Cards, Filter Chips, dan Popup Quick Actions
+   ========================================================================== */
+
+/* STYLE REKAP TABEL */
+.recap-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 12px;
+    text-align: left;
+}
+
+.recap-table th {
+    background-color: #f1f5f9;
+    color: #334155;
+    font-weight: bold;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+}
+
+
+.recap-table td {
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+}
+
+.recap-table tr:nth-child(even) {
+    background-color: #f8fafc;
+}
+
+.text-right {
+    text-align: right;
+}
+
+.text-center {
+    text-align: center;
+}
+
+/* TOMBOL & PROGRES GENERATE REKAP ON-DEMAND */
+.btn-generate-recap {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    background: linear-gradient(135deg, #1976d2, #0284c7);
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(25, 118, 210, 0.25);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-generate-recap:hover {
+    background: linear-gradient(135deg, #1565c0, #0369a1);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(25, 118, 210, 0.35);
+}
+
+.btn-generate-recap:active {
+    transform: translateY(0);
+}
+
+.btn-generate-recap:disabled,
+.btn-generate-recap.loading {
+    opacity: 0.75;
+    cursor: not-allowed;
+    pointer-events: none;
+    box-shadow: none;
+}
+
+.recap-spinner {
+    width: 13px;
+    height: 13px;
+    border: 2px solid rgba(25, 118, 210, 0.25);
+    border-top-color: #1976d2;
+    border-radius: 50%;
+    animation: recapSpin 0.7s linear infinite;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+@keyframes recapSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* SECONDARY ACTION BUTTONS DI MODAL REKAP */
+.btn-recap-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    background: #ffffff;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-recap-secondary:hover:not(:disabled) {
+    background: #f1f5f9;
+    color: #0284c7;
+    border-color: #94a3b8;
+}
+
+.btn-recap-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* KPI SUMMARY CARDS MODAL REKAP */
+.recap-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 12px 0 10px 0;
+}
+
+.recap-kpi-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: left;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.recap-kpi-card:hover {
+    border-color: #93c5fd;
+    background: #f0f9ff;
+}
+
+.recap-kpi-label {
+    font-size: 10.5px;
+    color: #64748b;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 3px;
+}
+
+.recap-kpi-value {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.recap-kpi-sub {
+    font-size: 10px;
+    color: #0284c7;
+    font-weight: 600;
+    margin-top: 2px;
+}
+
+/* VISUAL PROGRESS BAR PADA CELL REKAP TABEL */
+.recap-pct-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.recap-bar-track {
+    flex: 1;
+    max-width: 80px;
+    height: 6px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    display: inline-block;
+}
+
+.recap-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.4s ease;
+}
+
+.recap-bar-fill.high {
+    background: linear-gradient(90deg, #10b981, #059669);
+}
+
+.recap-bar-fill.medium {
+    background: linear-gradient(90deg, #0284c7, #2563eb);
+}
+
+.recap-bar-fill.low {
+    background: linear-gradient(90deg, #f59e0b, #d97706);
+}
+
+.recap-jump-btn {
+    background: #e0f2fe;
+    color: #0284c7;
+    border: 1px solid #bae6fd;
+    border-radius: 4px;
+    padding: 2.5px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.recap-jump-btn:hover {
+    background: #0284c7;
+    color: #ffffff;
+    border-color: #0284c7;
+}
+
+/* ACTIVE FILTER CHIPS FLOATING BAR */
+#active-filter-bar {
+    position: absolute;
+    top: 15px;
+    left: 350px;
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    max-width: calc(100vw - 450px);
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    padding: 5px 12px;
+    border-radius: 20px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+    border: 1px solid rgba(203, 213, 225, 0.85);
+    transition: all 0.25s ease;
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    background: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.filter-chip-remove {
+    cursor: pointer;
+    color: #0369a1;
+    font-weight: bold;
+    font-size: 12px;
+    line-height: 1;
+    border-radius: 50%;
+    padding: 0 3px;
+    background: transparent;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s ease;
+}
+
+.filter-chip-remove:hover {
+    color: #b91c1c;
+}
+
+.filter-chip-clear {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.filter-chip-clear:hover {
+    background: #ef4444;
+    color: #ffffff;
+}
+
+/* MICRO-TOOLTIP STICKY HOVER PADA MUKA PETA */
+.leaflet-tooltip.rbi-hover-tooltip {
+    background: rgba(15, 23, 42, 0.92) !important;
+    backdrop-filter: blur(4px);
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    border-radius: 6px !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+    pointer-events: none !important;
+}
+
+.leaflet-tooltip-top:before {
+    border-top-color: rgba(15, 23, 42, 0.92) !important;
+}
+
+/* POPUP QUICK ACTION BUTTONS */
+.popup-action-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.btn-popup-action {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    border-radius: 5px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+}
+
+.btn-popup-download {
+    background: #e0f2fe;
+    color: #0284c7;
+    border-color: #bae6fd;
+}
+
+.btn-popup-download:hover {
+    background: #0284c7;
+    color: #ffffff;
+}
+
+.btn-popup-copy {
+    background: #f1f5f9;
+    color: #475569;
+    border-color: #cbd5e1;
+}
+
+.btn-popup-copy:hover {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+.btn-popup-zoom {
+    background: #f8fafc;
+    color: #0f766e;
+    border-color: #99f6e4;
+}
+
+.btn-popup-zoom:hover {
+    background: #0f766e;
+    color: #ffffff;
+}
+
+.legend-item-clickable {
+    cursor: pointer;
+    padding: 3px 6px;
+    border-radius: 5px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+    display: flex;
+    align-items: center;
+}
+
+.legend-item-clickable:hover {
+    background: rgba(2, 132, 199, 0.12);
+}
+
+.legend-item-clickable.active {
+    background: rgba(2, 132, 199, 0.18);
+    border: 1px solid rgba(2, 132, 199, 0.4);
+    font-weight: 800;
+}

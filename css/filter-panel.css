@@ -1,0 +1,795 @@
+/* ==========================================================================
+   css/filter-panel.css — Panel Filter Kiri, Tabs, Dropdown Checkbox, Master Scope, dan Upload AOI
+   ========================================================================== */
+
+/* PANEL FILTER KIRI (KOMPAK, PROFESIONAL, ELEGAN & ERGONOMIS) */
+.filter-panel {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    z-index: 1000;
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    padding: 10px 12px 12px 12px;
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(203, 213, 225, 0.85);
+    width: 275px;
+    max-height: 86vh;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
+
+.filter-panel * {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    box-sizing: border-box;
+}
+
+.filter-panel::-webkit-scrollbar {
+    width: 5px;
+}
+
+.filter-panel::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.filter-panel::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 10px;
+}
+
+.filter-panel::-webkit-scrollbar-thumb:hover {
+    background-color: #94a3b8;
+}
+
+.filter-panel.collapsed {
+    transform: translateX(-305px);
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* HEADER PANEL & TOMBOL CIUTKAN */
+.panel-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 7px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid #1976d2;
+}
+
+.panel-header-title {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    letter-spacing: -0.2px;
+}
+
+.panel-collapse-toggle {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    color: #64748b;
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.panel-collapse-toggle:hover {
+    background: #e2e8f0;
+    color: #1565c0;
+    border-color: #1976d2;
+}
+
+/* FLOATING FILTER DOCK BUTTON (KETIKA PANEL DICIUTKAN) */
+.floating-filter-dock-btn {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    z-index: 1000;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1.5px solid #1976d2;
+    border-radius: 24px;
+    padding: 7px 14px 7px 12px;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.18);
+    display: none;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    color: #1565c0;
+    font-size: 12px;
+    font-weight: 700;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: fadeInDock 0.25s ease-out;
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+}
+
+.floating-filter-dock-btn:hover {
+    background: #1565c0;
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 22px rgba(25, 118, 210, 0.35);
+}
+
+.floating-filter-dock-btn:hover svg {
+    stroke: #ffffff;
+}
+
+.dock-badge {
+    background: #ef4444;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 1px 6px;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+@keyframes fadeInDock {
+    from {
+        opacity: 0;
+        transform: translateX(-15px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* PANEL TABS (FILTER DATA VS UPLOAD AOI) */
+.filter-panel-tabs {
+    display: flex;
+    background: #f1f5f9;
+    border-radius: 7px;
+    padding: 2.5px;
+    gap: 3px;
+    margin-bottom: 7px;
+    border: 1px solid #e2e8f0;
+}
+
+.filter-tab-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px 8px;
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    position: relative;
+}
+
+.filter-tab-btn:hover {
+    color: #1565c0;
+    background: rgba(255, 255, 255, 0.7);
+}
+
+.filter-tab-btn.active {
+    background: #ffffff;
+    color: #1565c0;
+    font-weight: 700;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+}
+
+.filter-tab-badge {
+    background: #1976d2;
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 1px 5px;
+    font-size: 9.5px;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.filter-tab-btn.active .filter-tab-badge {
+    background: #0284c7;
+}
+
+/* FILTER GROUPS & FORM CONTROLS */
+.filter-group {
+    margin-bottom: 7px;
+}
+
+.filter-group label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-bottom: 3px;
+    color: #334155;
+    letter-spacing: 0.1px;
+}
+
+.filter-group select {
+    width: 100%;
+    padding: 0 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #1e293b;
+    background: #ffffff;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    cursor: pointer;
+    height: 31px;
+    box-sizing: border-box;
+}
+
+.filter-group select:focus {
+    border-color: #1976d2;
+    box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.15);
+}
+
+/* CUSTOM DROPDOWN CHECKBOX (SKALA & TAHUN) */
+.custom-dropdown {
+    position: relative;
+    width: 100%;
+}
+
+.dropdown-btn {
+    width: 100%;
+    padding: 0 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #1e293b;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    height: 31px;
+    min-height: 31px;
+}
+
+.dropdown-btn:hover {
+    border-color: #1976d2;
+    background: #f8fafc;
+}
+
+.custom-dropdown.open .dropdown-btn {
+    border-color: #1976d2;
+    box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.15);
+    background: #ffffff;
+}
+
+.dropdown-btn-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: calc(100% - 22px);
+    text-align: left;
+}
+
+.dropdown-btn .arrow {
+    font-size: 9px;
+    color: #64748b;
+    transition: transform 0.2s ease;
+    flex-shrink: 0;
+    margin-left: 5px;
+}
+
+.custom-dropdown.open .arrow {
+    transform: rotate(180deg);
+    color: #1976d2;
+}
+
+.dropdown-content {
+    display: none;
+    position: absolute;
+    top: calc(100% + 3px);
+    left: 0;
+    right: 0;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    max-height: 210px;
+    overflow-y: auto;
+    z-index: 1010;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.06);
+    padding: 7px;
+    box-sizing: border-box;
+}
+
+.dropdown-content.show {
+    display: block;
+}
+
+/* QUICK ACTIONS BAR DI ATAS DAFTAR PILIHAN */
+.dropdown-quick-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 4px 6px 4px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 10px;
+}
+
+.dropdown-quick-title {
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    font-size: 9.5px;
+}
+
+.dropdown-quick-links {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-quick-link {
+    background: none;
+    border: none;
+    padding: 2px 5px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #1976d2;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.15s ease;
+}
+
+.btn-quick-link:hover {
+    background: #e0f2fe;
+    color: #0d47a1;
+}
+
+.btn-quick-link.clear {
+    color: #ef4444;
+}
+
+.btn-quick-link.clear:hover {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+/* GRID CHECKBOX SKALA & TAHUN */
+.scale-options-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 6px;
+}
+
+.year-options-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 5px;
+}
+
+/* ITEM CHECKBOX INTUITIF UX */
+.ux-checkbox-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+    user-select: none;
+    cursor: pointer;
+    background: #f8fafc;
+}
+
+.ux-checkbox-item:hover {
+    background-color: #f0f7ff;
+    border-color: #bfdbfe;
+}
+
+.ux-checkbox-item.checked {
+    background-color: #eff6ff;
+    border-color: #93c5fd;
+}
+
+.ux-checkbox-item input[type="checkbox"] {
+    cursor: pointer;
+    flex-shrink: 0;
+    accent-color: #1976d2;
+    width: 14px;
+    height: 14px;
+    margin: 0;
+}
+
+.ux-checkbox-item span {
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    color: #334155;
+    flex-grow: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ux-checkbox-item.checked span {
+    color: #1e40af;
+    font-weight: 700;
+}
+
+/* ACTION BAR TERPADU (TAMPILKAN + RESET 1 BARIS) */
+.filter-action-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 6px;
+    margin-bottom: 4px;
+}
+
+.filter-action-row .filter-group {
+    margin-bottom: 0;
+    margin-top: 0 !important;
+}
+
+/* CARD UPLOAD AOI DI TAB 2 */
+.upload-aoi-card {
+    border: 2px dashed #93c5fd;
+    background: #f8fafc;
+    border-radius: 8px;
+    padding: 16px 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-bottom: 8px;
+}
+
+.upload-aoi-card:hover,
+.upload-aoi-card.dragover {
+    border-color: #1976d2;
+    background: #eff6ff;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(25, 118, 210, 0.12);
+}
+
+.upload-aoi-card .upload-icon {
+    width: 32px;
+    height: 32px;
+    color: #1976d2;
+    margin-bottom: 5px;
+    transition: transform 0.2s ease;
+}
+
+.upload-aoi-card:hover .upload-icon {
+    transform: translateY(-2px);
+}
+
+.upload-aoi-card .upload-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 3px;
+}
+
+.upload-aoi-card .upload-desc {
+    font-size: 10.5px;
+    color: #64748b;
+    line-height: 1.4;
+}
+
+.upload-aoi-card .upload-formats {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.upload-format-badge {
+    background: #e0f2fe;
+    color: #0369a1;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+/* LEGENDA & PENGATURAN GAYA */
+.legend-styling-section {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+}
+
+.legend-style-row {
+    margin-bottom: 6px;
+}
+
+.legend-style-row:last-child {
+    margin-bottom: 0;
+}
+
+.legend-style-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 3px;
+}
+
+/* HEADER DENGAN ACTION TOGGLE (OPSI 2 INTEGRASI HEADER) */
+.filter-header-with-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.filter-header-with-action label {
+    margin-bottom: 0 !important;
+}
+
+/* TOGGLE SWITCH ON/OFF */
+.switch-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #ffffff;
+    padding: 0 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    height: 31px;
+    box-sizing: border-box;
+    transition: border-color 0.2s;
+}
+
+.switch-container:hover {
+    border-color: #1976d2;
+}
+
+/* MASTER SCOPE FILTER CARD: STATUS DATA TERMUTAKHIR (OPSI A) */
+.filter-mutakhir-banner-group {
+    margin-bottom: 9px;
+}
+
+.mutakhir-card-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    transition: all 0.25s ease;
+    user-select: none;
+    cursor: pointer;
+}
+
+.mutakhir-card-box:hover {
+    border-color: #cbd5e1;
+    background: #f1f5f9;
+}
+
+.mutakhir-card-box.active {
+    background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+    border-color: #7dd3fc;
+    box-shadow: 0 1px 4px rgba(2, 132, 199, 0.10);
+}
+
+.mutakhir-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    cursor: pointer;
+}
+
+.mutakhir-title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mutakhir-main-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #334155;
+    letter-spacing: -0.2px;
+    transition: color 0.2s ease;
+}
+
+.mutakhir-card-box.active .mutakhir-main-title {
+    color: #0284c7;
+}
+
+.mutakhir-tag-badge {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #e2e8f0;
+    color: #475569;
+    transition: all 0.2s ease;
+}
+
+.mutakhir-card-box.active .mutakhir-tag-badge {
+    background: #0284c7;
+    color: #ffffff;
+}
+
+.method-options-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 4px;
+}
+
+.method-options-grid .ux-checkbox-item {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 6px 9px;
+    font-size: 11px;
+    line-height: 1.3;
+    text-align: left;
+    word-break: break-word;
+}
+
+.switch-mutakhir-master {
+    border: none;
+    padding: 0;
+    background: transparent;
+    height: auto;
+    cursor: pointer;
+    box-sizing: content-box;
+}
+
+.switch-mutakhir-master .switch {
+    width: 28px;
+    height: 16px;
+}
+
+.switch-mutakhir-master .slider:before {
+    height: 12px;
+    width: 12px;
+    left: 2px;
+    bottom: 2px;
+}
+
+.switch-mutakhir-master input:checked + .slider {
+    background-color: #0284c7;
+}
+
+.switch-mutakhir-master input:checked + .slider:before {
+    transform: translateX(12px);
+}
+
+.switch-label-text {
+    font-size: 11px;
+    font-weight: 600;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 30px;
+    height: 16px;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #cbd5e1;
+    transition: .25s;
+    border-radius: 16px;
+}
+
+.slider:before {
+    position: absolute;
+    content: "";
+    height: 12px;
+    width: 12px;
+    left: 2px;
+    bottom: 2px;
+    background-color: white;
+    transition: .25s;
+    border-radius: 50%;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+}
+
+input:checked+.slider {
+    background-color: #1976d2;
+}
+
+input:checked+.slider:before {
+    transform: translateX(14px);
+}
+
+/* TOMBOL UPLOAD AOI & VIEW RESULT */
+.upload-aoi-btn {
+    width: 100%;
+    padding: 0 10px;
+    background: #0284c7;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+    box-shadow: 0 2px 5px rgba(2, 132, 199, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    min-height: 32px;
+}
+
+.upload-aoi-btn:hover {
+    background: #0369a1;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.35);
+}
+
+.reopen-result-btn {
+    width: 100%;
+    padding: 0 10px;
+    background: #16a34a;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+    box-shadow: 0 2px 5px rgba(22, 163, 74, 0.25);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    min-height: 32px;
+}
+
+.reopen-result-btn:hover {
+    background: #15803d;
+    transform: translateY(-1px);
+}

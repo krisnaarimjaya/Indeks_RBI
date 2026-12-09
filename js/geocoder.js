@@ -1,0 +1,573 @@
+/**
+ * js/geocoder.js
+ * Pencarian Koordinat, Wilayah Indonesia, NLP, dan Geocoder/Reverse Geocoder
+ */
+
+// ============================================================
+// PENGELOLA PENCARIAN WILAYAH & GEOCODER / REVERSE GEOCODER
+// ============================================================
+const geocoderPopover = document.getElementById('geocoder-popover');
+const btnToggleSearch = document.getElementById('btn-toggle-search');
+const customGeocoderInput = document.getElementById('custom-geocoder-input');
+const btnClearGeocoderSearch = document.getElementById('btn-clear-geocoder-search');
+const geocoderResultsDropdown = document.getElementById('geocoder-results-dropdown');
+let geocoderDebounceTimeout = null;
+let geocoderMarker = null;
+
+if (btnToggleSearch) {
+    btnToggleSearch.addEventListener('click', function (e) {
+        e.stopPropagation();
+        geocoderPopover.classList.toggle('show');
+        btnToggleSearch.classList.toggle('active');
+        if (geocoderPopover.classList.contains('show')) {
+            setTimeout(() => { if (customGeocoderInput) customGeocoderInput.focus(); }, 50);
+        }
+        if (basemapPopover) {
+            basemapPopover.classList.remove('show');
+            btnToggleBasemap.classList.remove('active');
+        }
+    });
+}
+
+// PARSER KOORDINAT MULTIFORMAT (REVERSE GEOCODING)
+function parseCoordinates(input) {
+    if (!input) return null;
+    const str = input.trim();
+
+    // 1. Format Desimal: "-6.2088, 106.8456" atau "-6.2088 106.8456" atau "106.8456, -6.2088"
+    const decRegex = /^([+-]?\d+(?:\.\d+)?)[,\s]+([+-]?\d+(?:\.\d+)?)$/;
+    const m = str.match(decRegex);
+    if (m) {
+        let v1 = parseFloat(m[1]);
+        let v2 = parseFloat(m[2]);
+        if (!isNaN(v1) && !isNaN(v2)) {
+            let lat = null, lon = null;
+            if (v1 >= -90 && v1 <= 90 && v2 >= -180 && v2 <= 180) {
+                // Deteksi cerdas koordinat Indonesia (Lintang: -11 s/d +6, Bujur: 95 s/d 141)
+                if (v1 >= -15 && v1 <= 15 && v2 >= 90 && v2 <= 145) {
+                    lat = v1; lon = v2;
+                } else if (v2 >= -15 && v2 <= 15 && v1 >= 90 && v1 <= 145) {
+                    lat = v2; lon = v1;
+                } else {
+                    lat = v1; lon = v2;
+                }
+                return { lat, lon };
+            }
+        }
+    }
+
+    // 2. Format Arah Mata Angin: "6.2088 S, 106.8456 E" atau "S 6.2088, E 106.8456"
+    const dirRegex = /([NSns]?)\s*([0-9.]+)\s*([NSns]?)[,\s]+([EWew]?)\s*([0-9.]+)\s*([EWew]?)/;
+    const dm = str.match(dirRegex);
+    if (dm && (dm[1] || dm[3] || dm[4] || dm[6])) {
+        let d1 = parseFloat(dm[2]);
+        let d2 = parseFloat(dm[5]);
+        let dir1 = (dm[1] || dm[3] || '').toUpperCase();
+        let dir2 = (dm[4] || dm[6] || '').toUpperCase();
+        let lat = (dir1 === 'S') ? -d1 : (dir1 === 'N' ? d1 : null);
+        let lon = (dir2 === 'W') ? -d2 : (dir2 === 'E' ? d2 : null);
+        if (lat !== null && lon !== null) {
+            return { lat, lon };
+        }
+    }
+
+    // 3. Format Derajat Menit Detik (DMS): 6°12'31"S 106°50'44"E
+    const dmsRegex = /(\d+)[°\s]+(\d+)['\s]+(\d+(?:\.\d+)?)["\s]*([NSEWnsew])[,\s]+(\d+)[°\s]+(\d+)['\s]+(\d+(?:\.\d+)?)["\s]*([NSEWnsew])/i;
+    const dmsMatch = str.match(dmsRegex);
+    if (dmsMatch) {
+        const dmsToDec = (d, min, sec, dir) => {
+            let dec = parseFloat(d) + parseFloat(min) / 60 + parseFloat(sec) / 3600;
+            if (dir.toUpperCase() === 'S' || dir.toUpperCase() === 'W') dec = -dec;
+            return dec;
+        };
+        let c1 = dmsToDec(dmsMatch[1], dmsMatch[2], dmsMatch[3], dmsMatch[4]);
+        let c2 = dmsToDec(dmsMatch[5], dmsMatch[6], dmsMatch[7], dmsMatch[8]);
+        let lat = (dmsMatch[4].toUpperCase() === 'N' || dmsMatch[4].toUpperCase() === 'S') ? c1 : c2;
+        let lon = (dmsMatch[8].toUpperCase() === 'E' || dmsMatch[8].toUpperCase() === 'W') ? c2 : c1;
+        return { lat, lon };
+    }
+
+    return null;
+}
+
+// FUNGSI REVERSE GEOCODING (KOORDINAT -> ALAMAT)
+async function fetchReverseGeocode(lat, lon) {
+    try {
+        const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lon},${lat}&f=json`;
+        const resp = await fetch(url);
+        if (resp.ok) {
+            const data = await resp.json();
+            if (data && data.address) {
+                const addr = data.address;
+                const mainPart = addr.Address || addr.PlaceName || addr.Match_addr || addr.LongLabel || 'Titik Lokasi';
+                const subPart = [addr.District || addr.Subregion || addr.City, addr.Region || addr.CntryName].filter(Boolean).join(', ');
+                return { title: mainPart, subtitle: subPart || addr.Match_addr || '' };
+            }
+        }
+    } catch (e) {
+        console.warn("ArcGIS reverse geocode warning:", e);
+    }
+
+    // Fallback: Photon API
+    try {
+        const url = `https://photon.komoot.io/reverse?lon=${lon}&lat=${lat}`;
+        const resp = await fetch(url);
+        if (resp.ok) {
+            const data = await resp.json();
+            if (data && data.features && data.features.length > 0) {
+                const p = data.features[0].properties;
+                const name = p.name || p.street || 'Titik Lokasi';
+                const sub = [p.district || p.city, p.state || p.country].filter(Boolean).join(', ');
+                return { title: name, subtitle: sub };
+            }
+        }
+    } catch (e) {
+        console.warn("Photon reverse geocode warning:", e);
+    }
+
+    return { title: `Koordinat: ${lat.toFixed(5)}, ${lon.toFixed(5)}`, subtitle: 'Wilayah Terpilih' };
+}
+
+
+// HELPER PENCARIAN CEPAT PRE-DEFINED WILAYAH NASIONAL (0ms INSTANT DENGAN RELEVANCE RANKING)
+function searchPredefinedRegions(query) {
+    if (!query || query.trim().length < 2) return [];
+    const clean = query.trim().toLowerCase();
+    const stripped = clean.replace(/^(pulau|provinsi|prov|propinsi|kepulauan|kep|daerah)\s+/i, '').trim();
+    const scoredMatches = [];
+
+    for (let i = 0; i < INDONESIA_REGIONS.length; i++) {
+        const reg = INDONESIA_REGIONS[i];
+        const regNameLower = reg.name.toLowerCase();
+        let score = 0;
+
+        for (let alias of reg.aliases) {
+            if (clean === alias || stripped === alias) {
+                score = Math.max(score, 100); // Exact alias match (e.g. 'jateng' -> Jawa Tengah)
+            } else if (regNameLower === clean || regNameLower === stripped) {
+                score = Math.max(score, 95); // Exact name match
+            } else if (alias.startsWith(clean) || alias.startsWith(stripped)) {
+                score = Math.max(score, 80); // Alias starts with query
+            } else if (clean.startsWith(alias) || stripped.startsWith(alias)) {
+                score = Math.max(score, 60); // Query starts with alias
+            } else if (regNameLower.includes(stripped) || alias.includes(stripped)) {
+                score = Math.max(score, 40); // Partial contains
+            }
+        }
+
+        if (score > 0) {
+            scoredMatches.push({
+                score: score,
+                name: reg.name,
+                subtitle: reg.subtitle,
+                lat: reg.lat,
+                lon: reg.lon,
+                bbox: L.latLngBounds(reg.bbox)
+            });
+        }
+    }
+
+    scoredMatches.sort((a, b) => b.score - a.score);
+    return scoredMatches.map(m => ({
+        name: m.name,
+        subtitle: m.subtitle,
+        lat: m.lat,
+        lon: m.lon,
+        bbox: m.bbox
+    }));
+}
+
+// FUNGSI FORWARD GEOCODING (NAMA WILAYAH -> KOORDINAT & BOUNDS)
+async function fetchForwardGeocode(query) {
+    const results = [];
+
+    // 0. Cek Kamus Wilayah Nasional Terlebih Dahulu (Prioritas Utama untuk Pulau & Provinsi)
+    const localRegions = searchPredefinedRegions(query);
+    localRegions.forEach(r => results.push(r));
+
+    // 1. ArcGIS World Geocoding Service (Bebas Blokir 403 & Cepat di Indonesia)
+    try {
+        const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?singleLine=${encodeURIComponent(query)}&countryCode=IDN&maxLocations=6&f=json&outFields=*`;
+        const resp = await fetch(url);
+        if (resp.ok) {
+            const data = await resp.json();
+            if (data && data.candidates && data.candidates.length > 0) {
+                data.candidates.forEach(c => {
+                    const candName = (c.address || '').toLowerCase();
+                    // Hindari menduplikasi pulau/provinsi yang sudah terdefinisi di kamus nasional
+                    if (results.some(r => r.name.toLowerCase().includes(candName) || candName.includes(r.name.toLowerCase()))) {
+                        return;
+                    }
+
+                    let bbox = null;
+                    if (c.extent) {
+                        bbox = L.latLngBounds([[c.extent.ymin, c.extent.xmin], [c.extent.ymax, c.extent.xmax]]);
+                        const type = (c.attributes?.Type || c.attributes?.Addr_type || '').toLowerCase();
+                        if (type.includes('province') || type.includes('state') || type.includes('island') || type.includes('county') || type.includes('city') || type.includes('zone')) {
+                            bbox = bbox.pad(0.05); // Tambahkan padding 5% agar batas tepi tidak terpotong
+                        }
+                    } else if (c.location) {
+                        const d = 0.05;
+                        bbox = L.latLngBounds([[c.location.y - d, c.location.x - d], [c.location.y + d, c.location.x + d]]);
+                    }
+                    results.push({
+                        name: c.address,
+                        subtitle: c.attributes?.Type || c.attributes?.Addr_type || 'Wilayah',
+                        lat: c.location.y,
+                        lon: c.location.x,
+                        bbox: bbox
+                    });
+                });
+                return results;
+            }
+        }
+    } catch (e) {
+        console.warn("ArcGIS forward geocode warning:", e);
+    }
+
+    // 2. Fallback: Photon API
+    try {
+        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=6&bbox=95,-11,141,6`;
+        const resp = await fetch(url);
+        if (resp.ok) {
+            const data = await resp.json();
+            if (data && data.features && data.features.length > 0) {
+                data.features.forEach(f => {
+                    const p = f.properties;
+                    const coords = f.geometry?.coordinates || [0, 0];
+                    const lon = coords[0], lat = coords[1];
+                    let bbox = null;
+                    if (f.properties.extent) {
+                        bbox = L.latLngBounds([[f.properties.extent[1], f.properties.extent[0]], [f.properties.extent[3], f.properties.extent[2]]]);
+                        bbox = bbox.pad(0.04);
+                    } else {
+                        const d = 0.05;
+                        bbox = L.latLngBounds([[lat - d, lon - d], [lat + d, lon + d]]);
+                    }
+                    const fullName = [p.name, p.city || p.county, p.state].filter(Boolean).join(', ');
+                    const finalName = fullName || p.name || query;
+                    if (!results.some(r => r.name.toLowerCase() === finalName.toLowerCase())) {
+                        results.push({
+                            name: finalName,
+                            subtitle: p.osm_value || 'Wilayah',
+                            lat: lat,
+                            lon: lon,
+                            bbox: bbox
+                        });
+                    }
+                });
+            }
+        }
+    } catch (e) {
+        console.warn("Photon forward geocode warning:", e);
+    }
+
+    return results;
+}
+
+// FUNGSI PASANG MARKER PIN PENCARIAN DI PETA
+function setGeocoderMarker(lat, lon, titleText) {
+    if (geocoderMarker) {
+        map.removeLayer(geocoderMarker);
+        geocoderMarker = null;
+    }
+    const pinIcon = L.divIcon({
+        className: 'geocoder-search-pin',
+        html: '<div class="geocoder-pin-core"><div class="geocoder-pin-pulse"></div></div>',
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+    });
+    geocoderMarker = L.marker([lat, lon], { icon: pinIcon }).addTo(map);
+    geocoderMarker.bindPopup(`
+        <div style="font-family:'Plus Jakarta Sans',sans-serif; font-size:12px; padding:2px;">
+            <div style="font-weight:700; color:#1e293b; margin-bottom:3px;">📍 ${titleText}</div>
+            <div style="font-size:11px; color:#64748b;">Lintang: ${lat.toFixed(5)}, Bujur: ${lon.toFixed(5)}</div>
+        </div>
+    `).openPopup();
+}
+
+async function applyGeocodedLocation(lat, lon, bbox, displayName) {
+    dismissInitialMapHint();
+    clearAoiUploadFilter();
+    const delta = 0.04;
+    const effBbox = (bbox && typeof bbox.isValid === 'function' && bbox.isValid())
+        ? bbox
+        : L.latLngBounds([[lat - delta, lon - delta], [lat + delta, lon + delta]]);
+    currentSpatialBounds = effBbox;
+    setGeocoderMarker(lat, lon, displayName);
+    spatialBadgeText.innerText = `Wilayah: ${displayName.split(',')[0]}`;
+    spatialBadge.style.display = 'flex';
+    if (effBbox && effBbox.isValid()) {
+        map.fitBounds(effBbox, { padding: [15, 15], maxZoom: 15 });
+    } else {
+        map.setView([lat, lon], 14);
+    }
+    selectedJobFilter = null;
+    geocoderPopover.classList.remove('show');
+    if (btnToggleSearch) btnToggleSearch.classList.remove('active');
+    showToast(`Wilayah difilter: ${displayName.split(',')[0]}`);
+
+    // Pastikan data dimuat dan tampilkan di peta
+    await ensureDataLoadedForSpatialQuery();
+    isDataLoadedAndActive = true;
+    updateFiltersCascade();
+
+    // Tampilkan ringkasan ketersediaan data untuk wilayah yang dicari
+    showSpatialAvailabilitySummary({
+        type: 'geocoding',
+        name: displayName,
+        bounds: effBbox
+    });
+}
+
+function searchLocalNlpFeatures(query, max = 5) {
+    const q = query.trim().toUpperCase();
+    if (q.length < 2) return [];
+
+    const source = (latestFilteredFeatures && latestFilteredFeatures.length > 0)
+        ? latestFilteredFeatures
+        : (originalFeatures && originalFeatures.length > 0 ? originalFeatures : (recapTermutakhirFeatures || []));
+
+    if (!source || source.length === 0) return [];
+
+    const matches = [];
+    const seenNlps = new Set();
+
+    for (let i = 0; i < source.length; i++) {
+        const f = source[i];
+        const p = f.properties || f;
+        const nlp = (p.nomor_peta || p.NOMOR_PETA || p.nlp || p.NLP || p.no_peta || '').toString().toUpperCase();
+        const nama = (p.nama_peta || p.NAMA_PETA || p.nama_unsur || p.NAMA_UNSUR || '').toString().toUpperCase();
+
+        if (nlp.includes(q) || (nama && nama.includes(q))) {
+            const rawNlp = p.nomor_peta || p.NOMOR_PETA || p.nlp || p.NLP || p.no_peta || '-';
+            if (seenNlps.has(rawNlp)) continue;
+            seenNlps.add(rawNlp);
+
+            matches.push({
+                feature: f,
+                nlp: rawNlp,
+                nama: p.nama_peta || p.NAMA_PETA || p.nama_unsur || p.NAMA_UNSUR || '',
+                skala: p[keySkala] || p.skala_peta || p.skala || '',
+                tahun: p[keyThnBuat] || p.thn_buat || p.tahun || ''
+            });
+
+            if (matches.length >= max) break;
+        }
+    }
+    return matches;
+}
+
+function zoomToNlpFeature(feature, nlp) {
+    geocoderResultsDropdown.style.display = 'none';
+    if (customGeocoderInput) customGeocoderInput.value = nlp;
+
+    if (!isDataLoadedAndActive) {
+        const btnApply = document.getElementById('btn-apply-filter');
+        if (btnApply) btnApply.click();
+    }
+
+    setTimeout(() => {
+        let mountedLayer = null;
+        if (feature._uid !== undefined && currentMountedLayers.has(feature._uid)) {
+            mountedLayer = currentMountedLayers.get(feature._uid);
+        }
+
+        if (mountedLayer) {
+            selectAndHighlightLayer(mountedLayer);
+            const b = mountedLayer.getBounds();
+            map.fitBounds(b, { maxZoom: 16, padding: [60, 60] });
+        } else if (feature.geometry) {
+            const temp = L.geoJSON(feature);
+            const b = temp.getBounds();
+            map.fitBounds(b, { maxZoom: 16, padding: [60, 60] });
+        }
+    }, 300);
+
+    showToast(`Menampilkan lembar peta "${nlp}".`);
+}
+
+if (customGeocoderInput) {
+    customGeocoderInput.addEventListener('click', e => e.stopPropagation());
+    customGeocoderInput.addEventListener('input', function () {
+        const query = this.value.trim();
+        if (query.length < 2) {
+            geocoderResultsDropdown.style.display = 'none';
+            geocoderResultsDropdown.innerHTML = '';
+            return;
+        }
+
+        if (geocoderDebounceTimeout) clearTimeout(geocoderDebounceTimeout);
+
+        // 1. Periksa apakah query adalah titik koordinat (Reverse Geocoding)
+        const coord = parseCoordinates(query);
+        if (coord) {
+            geocoderResultsDropdown.innerHTML = `
+                <div class="geocoder-result-item" id="geocoder-coord-item">
+                    <div style="display:flex; align-items:center; gap:6px; font-weight:700; color:#0f766e;">
+                        <span>📍</span> <span>Titik Koordinat: ${coord.lat.toFixed(5)}, ${coord.lon.toFixed(5)}</span>
+                    </div>
+                    <div id="geocoder-coord-sub" style="font-size:10.5px; color:#64748b; margin-top:2px;">Mencari alamat lokasi (reverse geocoding)...</div>
+                </div>
+            `;
+            geocoderResultsDropdown.style.display = 'block';
+
+            const delta = 0.04;
+            const coordBounds = L.latLngBounds([[coord.lat - delta, coord.lon - delta], [coord.lat + delta, coord.lon + delta]]);
+            let resolvedName = `Koordinat ${coord.lat.toFixed(4)}, ${coord.lon.toFixed(4)}`;
+
+            const coordItem = document.getElementById('geocoder-coord-item');
+            if (coordItem) {
+                coordItem.addEventListener('click', () => {
+                    applyGeocodedLocation(coord.lat, coord.lon, coordBounds, resolvedName);
+                });
+            }
+
+            fetchReverseGeocode(coord.lat, coord.lon).then(info => {
+                const subEl = document.getElementById('geocoder-coord-sub');
+                if (subEl) {
+                    resolvedName = info.title;
+                    subEl.innerText = `${info.title}${info.subtitle ? ' (' + info.subtitle + ')' : ''}`;
+                    subEl.style.color = '#0284c7';
+                }
+            });
+            return;
+        }
+
+        // 2. Pencarian Cepat Wilayah Nasional (Pulau / Provinsi) & Lembar Peta (NLP) di Memori RAM Lokal (0ms)
+        const localRegionMatches = searchPredefinedRegions(query);
+        const localMatches = searchLocalNlpFeatures(query, 4);
+        geocoderResultsDropdown.innerHTML = '';
+
+        // Tampilkan wilayah pulau / provinsi instan di urutan paling atas
+        if (localRegionMatches.length > 0) {
+            localRegionMatches.slice(0, 3).forEach(reg => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'geocoder-result-item';
+                itemDiv.style.borderLeft = '3px solid #16a34a';
+                itemDiv.style.background = '#f0fdf4';
+                itemDiv.innerHTML = `
+                    <div style="font-weight:700; color:#15803d; display:flex; align-items:center; gap:6px;">
+                        <span>🏛️ ${reg.name}</span>
+                    </div>
+                    <div style="font-size:10.5px; color:#166534; margin-top:1px;">${reg.subtitle} • Cakupan Utuh Tanpa Terpotong</div>
+                `;
+                itemDiv.addEventListener('click', () => {
+                    applyGeocodedLocation(reg.lat, reg.lon, reg.bbox, reg.name);
+                });
+                geocoderResultsDropdown.appendChild(itemDiv);
+            });
+            geocoderResultsDropdown.style.display = 'block';
+        }
+
+        if (localMatches.length > 0) {
+            localMatches.forEach(item => {
+                const numScale = getNumericScale(item.skala);
+                const scaleStr = numScale > 0 ? `1:${numScale.toLocaleString('id-ID')}` : (item.skala || '-');
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'geocoder-result-item';
+                itemDiv.style.borderLeft = '3px solid #0284c7';
+                itemDiv.style.background = '#f0f9ff';
+                itemDiv.innerHTML = `
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                        <span style="font-weight:700; color:#0369a1;">🗺️ NLP: ${item.nlp}</span>
+                        <span style="font-size:10px; background:#e0f2fe; color:#0369a1; padding:2px 6px; border-radius:4px; font-weight:600;">${scaleStr}</span>
+                    </div>
+                    <div style="font-size:11px; color:#475569; margin-top:2px;">${item.nama ? item.nama + ' • ' : ''}Tahun ${item.tahun || '-'}</div>
+                `;
+                itemDiv.addEventListener('click', () => {
+                    zoomToNlpFeature(item.feature, item.nlp);
+                });
+                geocoderResultsDropdown.appendChild(itemDiv);
+            });
+            geocoderResultsDropdown.style.display = 'block';
+        }
+
+        // Placeholder status mencari wilayah online
+        const searchNotice = document.createElement('div');
+        searchNotice.id = 'geocoder-search-notice';
+        searchNotice.style.padding = '7px 10px';
+        searchNotice.style.fontSize = '11px';
+        searchNotice.style.color = '#64748b';
+        searchNotice.style.fontStyle = 'italic';
+        const hasLocal = (localRegionMatches.length > 0 || localMatches.length > 0);
+        searchNotice.innerText = hasLocal ? 'Mencari alamat / wilayah lainnya...' : 'Mencari lembar peta & wilayah...';
+        geocoderResultsDropdown.appendChild(searchNotice);
+        geocoderResultsDropdown.style.display = 'block';
+
+        geocoderDebounceTimeout = setTimeout(async () => {
+            const results = await fetchForwardGeocode(query);
+            const notice = document.getElementById('geocoder-search-notice');
+            if (notice) notice.remove();
+
+            if (!results || results.length === 0) {
+                if (localMatches.length === 0) {
+                    geocoderResultsDropdown.innerHTML = '<div style="padding:8px 10px; font-size:11px; color:#888; font-style:italic;">Wilayah atau NLP tidak ditemukan</div>';
+                    geocoderResultsDropdown.style.display = 'block';
+                }
+                return;
+            }
+
+            results.slice(0, 5).forEach(res => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'geocoder-result-item';
+                itemDiv.innerHTML = `
+                    <div style="font-weight:600; color:#1e293b;">${res.name}</div>
+                    <div style="font-size:10.5px; color:#64748b; margin-top:1px;">${res.subtitle}</div>
+                `;
+                itemDiv.addEventListener('click', () => {
+                    applyGeocodedLocation(res.lat, res.lon, res.bbox, res.name);
+                });
+                geocoderResultsDropdown.appendChild(itemDiv);
+            });
+            geocoderResultsDropdown.style.display = 'block';
+        }, 350);
+    });
+
+    customGeocoderInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            const firstItem = geocoderResultsDropdown.querySelector('.geocoder-result-item');
+            if (firstItem) firstItem.click();
+        }
+    });
+}
+
+if (btnClearGeocoderSearch) {
+    btnClearGeocoderSearch.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (customGeocoderInput) customGeocoderInput.value = '';
+        geocoderResultsDropdown.style.display = 'none';
+        geocoderResultsDropdown.innerHTML = '';
+        if (geocoderMarker) {
+            map.removeLayer(geocoderMarker);
+            geocoderMarker = null;
+        }
+        closeModal('aoi-result-modal');
+        lastSpatialSummaryData = null;
+        lastSpatialSummaryText = '';
+        map.closePopup();
+        if (currentSpatialBounds) {
+            currentSpatialBounds = null;
+            spatialBadge.style.display = 'none';
+            selectedJobFilter = null;
+            clearAoiUploadFilter();
+            if (isDataLoadedAndActive) {
+                updateFiltersCascade();
+            } else {
+                markFilterModified();
+            }
+            map.setView([-2, 118], 5);
+        }
+    });
+}
+
+// TUTUP POPOVER JIKA KLIK DI LUAR
+document.addEventListener('click', function () {
+    if (basemapPopover) basemapPopover.classList.remove('show');
+    if (geocoderPopover) geocoderPopover.classList.remove('show');
+    if (btnToggleBasemap) btnToggleBasemap.classList.remove('active');
+    if (btnToggleSearch) btnToggleSearch.classList.remove('active');
+});
+
+if (basemapPopover) basemapPopover.addEventListener('click', e => e.stopPropagation());
+if (geocoderPopover) geocoderPopover.addEventListener('click', e => e.stopPropagation());

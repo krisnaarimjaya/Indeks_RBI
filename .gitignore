@@ -1,0 +1,23 @@
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# IDE / Editor settings (keep shared settings if needed)
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+# Release artifacts & temporary build outputs
+release/
+dist/
+*.zip
+*.log
+
+# Node (optional utility scripts only)
+node_modules/
+npm-debug.log*

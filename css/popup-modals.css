@@ -1,0 +1,489 @@
+/* ==========================================================================
+   css/popup-modals.css — Toast, Leaflet Popup Card, Modal Windows, dan Spatial Summary Card
+   ========================================================================== */
+
+/* TOAST NOTIFICATION */
+#toast-notification {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #1e293b;
+    color: #ffffff;
+    padding: 10px 22px;
+    border-radius: 30px;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    z-index: 99999;
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#toast-notification.show {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+}
+
+/* KUSTOMISASI LEAFLET POPUP MODERN CARD */
+.leaflet-popup {
+    margin-bottom: 24px;
+}
+
+.leaflet-popup-content-wrapper {
+    padding: 0 !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    box-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.25), 0 6px 12px -4px rgba(0, 0, 0, 0.12) !important;
+    border: 1px solid rgba(203, 213, 225, 0.8) !important;
+    background: #ffffff !important;
+}
+
+.leaflet-popup-content {
+    margin: 0 !important;
+    line-height: 1.4 !important;
+    min-width: 270px !important;
+    max-width: 320px !important;
+}
+
+.leaflet-popup-tip-container {
+    width: 30px !important;
+    height: 15px !important;
+    pointer-events: none !important;
+    z-index: 10 !important;
+    margin-top: -1px !important;
+}
+
+.leaflet-popup-tip {
+    width: 14px !important;
+    height: 14px !important;
+    padding: 0 !important;
+    margin: -7px auto 0 !important;
+    transform: rotate(45deg) !important;
+    background: #ffffff !important;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+.leaflet-container a.leaflet-popup-close-button {
+    top: 8px !important;
+    right: 8px !important;
+    color: #ffffff !important;
+    background: rgba(0, 0, 0, 0.25) !important;
+    border-radius: 50% !important;
+    width: 22px !important;
+    height: 22px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 14px !important;
+    padding: 0 !important;
+    transition: all 0.2s ease !important;
+}
+
+.leaflet-container a.leaflet-popup-close-button:hover {
+    background: rgba(0, 0, 0, 0.55) !important;
+    color: #ffffff !important;
+}
+
+.rbi-popup-card {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    color: #1e293b;
+}
+
+.rbi-popup-header {
+    background: linear-gradient(135deg, #1565c0, #0d47a1);
+    color: #ffffff;
+    padding: 12px 36px 12px 14px;
+    position: relative;
+}
+
+.rbi-popup-nlp {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.rbi-popup-sub {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.9);
+    margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rbi-popup-body {
+    padding: 10px 14px;
+    background: #ffffff;
+}
+
+.rbi-popup-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 11.5px;
+}
+
+.rbi-popup-row:last-child {
+    border-bottom: none;
+}
+
+.rbi-popup-label {
+    color: #64748b;
+    font-weight: 500;
+}
+
+.rbi-popup-val {
+    font-weight: 600;
+    color: #1e293b;
+    text-align: right;
+}
+
+.rbi-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.rbi-badge-mutakhir {
+    background: #e8f5e9;
+    color: #1b5e20;
+    border: 1px solid #a5d6a7;
+}
+
+.rbi-badge-riwayat {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+.rbi-popup-footer {
+    padding: 8px 14px 12px 14px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    gap: 8px;
+}
+
+.rbi-popup-btn {
+    flex: 1;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: all 0.2s ease;
+}
+
+.rbi-popup-btn:hover {
+    background: #e3f2fd;
+    border-color: #1976d2;
+    color: #1565c0;
+}
+
+/* POP UP MODAL WINDOW */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--modal-overlay-bg);
+    backdrop-filter: blur(2px);
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.modal-overlay.show {
+    display: flex !important;
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.modal-content {
+    background: #ffffff;
+    padding: 25px;
+    border-radius: 12px;
+    max-width: 520px;
+    width: 90%;
+    max-height: 85vh;
+    overflow-y: auto;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+    position: relative;
+}
+
+.modal-close-btn {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    font-size: 22px;
+    background: none;
+    border: none;
+    color: #aaa;
+    cursor: pointer;
+}
+
+.modal-content h4 {
+    margin: 0 0 12px 0;
+    color: #1976d2;
+    font-size: 16px;
+    border-bottom: 2px solid #1976d2;
+    padding-bottom: 5px;
+}
+
+.modal-content p {
+    font-size: 12.5px;
+    color: #444;
+    line-height: 1.5;
+    margin: 0 0 12px 0;
+    text-align: justify;
+}
+
+/* STYLE KHUSUS MODAL PRIVASI & HASIL AOI */
+.aoi-action-card {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 15px;
+}
+
+.aoi-btn-primary {
+    background: #1976d2;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    width: 100%;
+    margin-bottom: 8px;
+    transition: background 0.2s;
+}
+
+.aoi-btn-primary:hover {
+    background: #0d47a1;
+}
+
+.aoi-btn-secondary {
+    background: #e2e8f0;
+    color: #334155;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    width: 100%;
+}
+
+.aoi-btn-secondary:hover {
+    background: #cbd5e1;
+}
+
+/* BUTTON WHATSAPP CUSTOM */
+.btn-link-wa {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+    background: #e8f5e9;
+    color: #1b5e20;
+    text-decoration: none;
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: bold;
+    margin-bottom: 8px;
+    border: 1px solid #a5d6a7;
+    transition: background 0.2s;
+}
+
+.btn-link-wa:hover {
+    background: #c8e6c9;
+}
+
+/* FLOATING NON-BLOCKING SPATIAL SUMMARY CARD */
+#aoi-result-modal.modal-overlay {
+    display: none !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    pointer-events: none !important;
+    position: fixed;
+    top: 65px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: calc(100% - 65px);
+    z-index: 1100;
+}
+
+#aoi-result-modal.modal-overlay.show {
+    display: block !important;
+}
+
+#aoi-result-modal.modal-overlay.show .modal-content {
+    pointer-events: auto !important;
+    animation: slideInRightCard 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+#aoi-result-modal:not(.show) .modal-content {
+    pointer-events: none !important;
+    display: none !important;
+}
+
+#aoi-result-modal .modal-content {
+    position: absolute;
+    top: 15px;
+    right: 70px;
+    width: 535px;
+    max-width: min(535px, calc(100vw - 320px));
+    max-height: calc(100vh - 145px);
+    margin: 0;
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(203, 213, 225, 0.9);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22), 0 2px 8px rgba(15, 23, 42, 0.08);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-sizing: border-box;
+}
+
+@keyframes slideInRightCard {
+    from {
+        opacity: 0;
+        transform: translateY(-12px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+#aoi-result-modal .modal-header-actions {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+#aoi-result-modal .modal-tool-btn {
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    color: #64748b;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+#aoi-result-modal .modal-tool-btn:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+#aoi-result-modal .modal-content.collapsed {
+    max-height: 48px !important;
+    width: 320px !important;
+    overflow: hidden !important;
+    padding-bottom: 8px !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.15);
+}
+
+#aoi-result-modal .modal-content.collapsed #spatial-modal-subtitle,
+#aoi-result-modal .modal-content.collapsed #aoi-result-text,
+#aoi-result-modal .modal-content.collapsed .aoi-action-card,
+#aoi-result-modal .modal-content.collapsed .aoi-disclaimer {
+    display: none !important;
+}
+
+/* SECTION GAYA & SIMBOLOGI PETA */
+.symbology-panel-section {
+    margin-top: 2px;
+    padding-top: 0;
+    border-top: none;
+}
+
+.symbology-section-header {
+    font-size: 11px;
+    font-weight: 800;
+    color: #1e293b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.symbology-instant-badge {
+    font-size: 9.5px;
+    background: #e0f2fe;
+    color: #0284c7;
+    padding: 2px 6px;
+    border-radius: 10px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.opacity-slider-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.opacity-slider-container input[type="range"] {
+    flex: 1;
+    accent-color: #1976d2;
+    cursor: pointer;
+    height: 5px;
+}
+
+.opacity-slider-value {
+    font-size: 11px;
+    font-weight: 700;
+    color: #1e293b;
+    min-width: 32px;
+    text-align: right;
+}
