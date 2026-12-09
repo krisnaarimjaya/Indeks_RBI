@@ -3,7 +3,9 @@
 Aplikasi web GIS interaktif untuk penelusuran, analisis spasial (AOI), rekapitulasi, dan pengunduhan indeks ketersediaan **Peta Rupabumi Indonesia (RBI)** serta **Data Geospasial Dasar (DG Dasar)** di lingkungan **Badan Informasi Geospasial (BIG)**.
 
 - **URL Produksi:** https://geoportal.big.go.id/indekspetarbi/
-- **Versi Baseline:** `v2.0` (berasal dari `index_peta_RBI v2.0 rev231026.html`, direstrukturisasi menjadi arsitektur modular)
+- **URL Preview Pengembangan (GitHub Pages):** https://krisnaarimjaya.github.io/Indeks_RBI/
+- **Repository GitHub:** https://github.com/krisnaarimjaya/Indeks_RBI
+- **Versi Baseline:** `v2.0.0` (berasal dari `index_peta_RBI v2.0 rev231026.html`, direstrukturisasi menjadi arsitektur modular)
 - **Arsitektur:** Pure Static Modular (HTML + CSS + JavaScript murni, tanpa proses *build* / tanpa `node_modules`)
 
 ---
