@@ -28,7 +28,7 @@ Modul dimuat pada `index.html` dengan urutan berikut (setiap modul dapat mengaks
 10. `js/recap.js` — Pengunduhan & perhitungan tabel rekapitulasi ketersediaan peta nasional (`triggerRecapCalculation`, `calculateMasterRecapTable`).
 11. `js/aoi-spatial.js` — Upload & drag-and-drop file AOI (`.zip` SHP, `.geojson`, `.kml`), algoritma *Fast Point-in-Polygon* (ray-casting), dan kartu ringkasan ketersediaan spasial.
 12. `js/filters-timeline.js` — Katalog skala/tahun/metode standar, mesin *cascading filter* (`updateFiltersCascade`), serta kontrol & animasi *timeline slider*.
-13. `js/map-render.js` — Pembuatan konten popup atribut RBI, highlight fitur terpilih, *active filter chips*, renderer peta bertahap (*chunked rendering*), dan daftar paket pekerjaan di panel bawah.
+13. `js/map-render.js` — Hierarki *Leaflet Pane* & *Canvas Renderer* per tingkat skala (`zIndex` 410–450 untuk menjamin skala lebih besar selalu di atas skala lebih kecil, `470` untuk highlight), popup atribut RBI, *active filter chips* 1 baris, renderer peta bertahap (*chunked rendering*), dan daftar paket pekerjaan di panel bawah.
 14. `js/export.js` — Modal konfirmasi unduh, sanitasi koordinat 2D, ekspor **Shapefile (`.zip`)** & **GeoJSON**, notifikasi *toast*, dan salin ke *clipboard*.
 15. `js/tour.js` — Definisi langkah panduan interaktif `Driver.js` yang menyesuaikan tema aktif (RBI vs DG Dasar).
 16. `js/main.js` — Pengikatan *event listener* global (panel bawah, force sync, tombol rekap, tombol terapkan filter) dan pemanggilan awal `initFilterFirstState()`.

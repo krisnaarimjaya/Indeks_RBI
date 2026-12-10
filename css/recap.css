@@ -13,17 +13,30 @@
 
 .recap-table th {
     background-color: #f1f5f9;
-    color: #334155;
-    font-weight: bold;
-    padding: 8px 10px;
+    color: #1e293b;
+    font-weight: 700;
+    font-size: 11.5px;
+    line-height: 1.3;
+    padding: 8px 8px;
     border: 1px solid #cbd5e1;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.recap-table th .th-unit {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    color: #64748b;
+    margin-top: 1px;
 }
 
 
 .recap-table td {
-    padding: 8px 10px;
+    padding: 7px 8px;
     border: 1px solid #e2e8f0;
     color: #334155;
+    vertical-align: middle;
 }
 
 .recap-table tr:nth-child(even) {
@@ -117,10 +130,10 @@
     cursor: not-allowed;
 }
 
-/* KPI SUMMARY CARDS MODAL REKAP */
+/* KPI SUMMARY CARDS MODAL REKAP (2 KARTU RINGKASAN NASIONAL) */
 .recap-kpi-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 10px;
     margin: 12px 0 10px 0;
 }
@@ -221,37 +234,73 @@
     border-color: #0284c7;
 }
 
-/* ACTIVE FILTER CHIPS FLOATING BAR */
+/* ACTIVE FILTER CHIPS FLOATING BAR (KOMPAK 1 BARIS) */
 #active-filter-bar {
     position: absolute;
-    top: 15px;
-    left: 350px;
+    top: 12px;
+    left: 332px;
     z-index: 1000;
     display: none;
     align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
-    max-width: calc(100vw - 450px);
-    background: rgba(255, 255, 255, 0.94);
+    flex-wrap: nowrap;
+    max-width: calc(100vw - 410px);
+    background: rgba(255, 255, 255, 0.92);
     backdrop-filter: blur(8px);
-    padding: 5px 12px;
-    border-radius: 20px;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 4px 10px;
+    border-radius: 18px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.12);
     border: 1px solid rgba(203, 213, 225, 0.85);
     transition: all 0.25s ease;
+}
+
+.active-filter-bar-prefix {
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.active-filter-chips-list {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    min-width: 0;
+}
+
+.active-filter-chips-list::-webkit-scrollbar {
+    display: none;
 }
 
 .filter-chip {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 3px 8px;
+    padding: 2.5px 8px;
     background: #e0f2fe;
     color: #0369a1;
     border: 1px solid #bae6fd;
     border-radius: 12px;
     font-size: 11px;
     font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.filter-chip.filter-chip-summary {
+    background: #dbeafe;
+    color: #1d4ed8;
+    border-color: #93c5fd;
+    font-weight: 700;
 }
 
 .filter-chip-remove {
@@ -278,7 +327,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 3px 8px;
+    padding: 2.5px 8px;
     background: #fee2e2;
     color: #b91c1c;
     border: 1px solid #fecaca;
@@ -286,6 +335,8 @@
     font-size: 11px;
     font-weight: 700;
     cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
     transition: all 0.15s ease;
 }
 

@@ -231,6 +231,19 @@ function getFeatureStyle(feature) {
             const cfg = getRbiScaleColorConfig(skala);
             fillColor = cfg.fill;
             color = cfg.color;
+            // Saat banyak skala bertumpuk, haluskan opacity & garis skala kecil agar skala besar di atasnya menonjol
+            if (selectedScales && selectedScales.length > 1) {
+                if (skala >= 500000) {
+                    fillOpacity = Math.max(0.15, currentPolygonOpacity * 0.45);
+                    weight = 0.75;
+                } else if (skala >= 100000) {
+                    fillOpacity = Math.max(0.20, currentPolygonOpacity * 0.65);
+                    weight = 0.85;
+                } else if (skala <= 10000) {
+                    fillOpacity = Math.min(0.85, currentPolygonOpacity * 1.15);
+                    weight = 1.2;
+                }
+            }
         } else if (mode === 'tahun') {
             const yrStr = (typeof getFeatureYear === 'function')
                 ? getFeatureYear(props)
@@ -406,7 +419,7 @@ function updateLegend() {
     } else {
         // LEGENDA RBI
         if (mode === 'skala') {
-            const scSet = new Set();
+            const scCounts = new Map();
             const feats = (latestFilteredFeatures && latestFilteredFeatures.length > 0)
                 ? latestFilteredFeatures
                 : (originalFeatures && originalFeatures.length > 0 ? originalFeatures : []);
@@ -414,15 +427,16 @@ function updateLegend() {
                 const props = f.properties || {};
                 const rawSc = props[keySkala] || props.skala_peta || props.skala || props.SKALA_PETA || props.SKALA || '';
                 const scNum = getNumericScale(rawSc);
-                if (scNum > 0) scSet.add(scNum);
+                if (scNum > 0) scCounts.set(scNum, (scCounts.get(scNum) || 0) + 1);
             });
-            const displayScales = Array.from(scSet).sort((a, b) => a - b);
+            const displayScales = Array.from(scCounts.keys()).sort((a, b) => a - b);
             if (displayScales.length === 0) {
                 html = `<div style="font-size:11.5px; color:#64748b; padding:6px 4px; font-style:italic;">Tidak ada data skala pada hasil filter saat ini.</div>`;
             } else {
                 displayScales.forEach(scNum => {
                     const cfg = getRbiScaleColorConfig(scNum);
-                    html += `<div class="legend-item legend-item-clickable" data-scale="${scNum}" onclick="zoomToScaleExtent('${scNum}')" title="Klik untuk zoom ke cakupan skala ${cfg.label}"><div class="legend-color" style="background:${cfg.fill}; border: 1.5px solid ${cfg.color};"></div><span>${cfg.label}</span></div>`;
+                    const cnt = scCounts.get(scNum) || 0;
+                    html += `<div class="legend-item legend-item-clickable" data-scale="${scNum}" onclick="zoomToScaleExtent('${scNum}')" title="Klik untuk zoom ke cakupan skala ${cfg.label} (${cnt.toLocaleString('id-ID')} lembar)"><div class="legend-color" style="background:${cfg.fill}; border: 1.5px solid ${cfg.color};"></div><span>${cfg.label}</span><span class="legend-item-count">${cnt.toLocaleString('id-ID')}</span></div>`;
                 });
             }
         } else if (mode === 'tahun') {

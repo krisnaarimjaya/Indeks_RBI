@@ -3,6 +3,40 @@
  * Katalog Skala/Tahun/Metode, Cascading Filter Engine, dan Timeline Slider
  */
 
+// HELPER FOOTER DROPDOWN (PETUNJUK + TOMBOL SELESAI)
+function appendDropdownFooter(containerEl) {
+    if (!containerEl) return;
+    const footer = document.createElement('div');
+    footer.className = 'dropdown-footer-bar';
+    footer.innerHTML = `
+        <span class="dropdown-footer-hint">☑ Kotak: pilih banyak &middot; Teks: pilih 1</span>
+        <button type="button" class="btn-dropdown-done">Selesai ✓</button>
+    `;
+    footer.querySelector('.btn-dropdown-done').addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (typeof closeAllFilterDropdowns === 'function') closeAllFilterDropdowns();
+    });
+    containerEl.appendChild(footer);
+}
+
+// HELPER SINKRONISASI CASCADING RINGAN (HANYA OPSI DROPDOWN, TIDAK LANGSUNG RENDER PETA)
+function syncCascadingDropdownOptions(changedLevel) {
+    activeTimelineYear = null;
+    selectedJobFilter = null;
+    stopTimelineAnimation();
+
+    if (changedLevel === 'scale') {
+        populateStandardYearOptions();
+    } else if (changedLevel === 'year') {
+        populateStandardMethodOptions();
+    } else if (changedLevel === 'all') {
+        populateStandardScaleOptions();
+        populateStandardYearOptions();
+        populateStandardMethodOptions();
+    }
+    markFilterModified();
+}
+
 // HELPER MATCHER SKALA DENGAN MULTI CHECKBOX
 function isScaleMatched(featureScaleVal, selectedScalesList) {
     if (selectedScalesList.length === 0) return true;
@@ -179,13 +213,7 @@ function populateStandardScaleOptions(theme = currentDashboardTheme) {
             cb.closest('.ux-checkbox-item')?.classList.add('checked');
         });
         updateScaleDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) {
-            updateFiltersCascade();
-        } else {
-            populateStandardYearOptions();
-            markFilterModified();
-        }
+        syncCascadingDropdownOptions('scale');
     });
     quickBar.querySelector('#btn-quick-scale-clear').addEventListener('click', function (e) {
         e.stopPropagation();
@@ -197,13 +225,7 @@ function populateStandardScaleOptions(theme = currentDashboardTheme) {
             cb.closest('.ux-checkbox-item')?.classList.remove('checked');
         });
         updateScaleDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) {
-            updateFiltersCascade();
-        } else {
-            populateStandardYearOptions();
-            markFilterModified();
-        }
+        syncCascadingDropdownOptions('scale');
     });
     scaleCheckboxContainer.appendChild(quickBar);
 
@@ -213,7 +235,12 @@ function populateStandardScaleOptions(theme = currentDashboardTheme) {
     if (isMutakhir && isAllScalesSelected) {
         selectedScales = [...rawScales];
     } else if (selectedScales.length > 0) {
-        selectedScales = selectedScales.filter(sc => rawScales.some(r => isScaleMatched(r, [sc])));
+        // Normalisasi nilai ke format kanonik rawScales agar tidak pernah terkunci oleh beda format ('5000' vs '1:5.000')
+        const normalized = [];
+        rawScales.forEach(r => {
+            if (isScaleMatched(r, selectedScales)) normalized.push(r);
+        });
+        selectedScales = normalized;
     }
 
     rawScales.forEach(sc => {
@@ -223,12 +250,14 @@ function populateStandardScaleOptions(theme = currentDashboardTheme) {
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.value = sc;
+        checkbox.title = 'Centang untuk memilih lebih dari satu skala';
 
         let numVal = getNumericScale(sc);
         let labelText = (numVal > 0) ? `1:${numVal.toLocaleString('id-ID')}` : sc;
 
         const textSpan = document.createElement('span');
         textSpan.innerText = labelText;
+        textSpan.title = `Klik teks untuk pilih cepat ${labelText} saja & tutup dropdown`;
 
         const isChecked = selectedScales.length > 0 && isScaleMatched(sc, selectedScales);
         if (isChecked) {
@@ -236,51 +265,36 @@ function populateStandardScaleOptions(theme = currentDashboardTheme) {
             itemDiv.classList.add('checked');
         }
 
-        const toggleSelection = () => {
-            isDefaultScaleLoaded = true;
-            checkbox.checked = !checkbox.checked;
-            if (checkbox.checked) {
-                itemDiv.classList.add('checked');
-                if (!selectedScales.includes(sc)) selectedScales.push(sc);
-            } else {
-                itemDiv.classList.remove('checked');
-                selectedScales = selectedScales.filter(val => val !== sc);
-            }
-            isAllScalesSelected = (selectedScales.length === rawScales.length);
-            updateScaleDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) {
-                updateFiltersCascade();
-            } else {
-                populateStandardYearOptions();
-                markFilterModified();
-            }
-        };
-
+        // OPSI B: Klik teks/baris = Pilih Tunggal (Quick-Pick) & otomatis tutup dropdown
         itemDiv.addEventListener('click', function (e) {
             e.stopPropagation();
-            toggleSelection();
+            isDefaultScaleLoaded = true;
+            selectedScales = [sc];
+            isAllScalesSelected = (rawScales.length === 1);
+            scaleCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                const match = isScaleMatched(cb.value, [sc]);
+                cb.checked = match;
+                cb.closest('.ux-checkbox-item')?.classList.toggle('checked', match);
+            });
+            updateScaleDropdownLabel();
+            syncCascadingDropdownOptions('scale');
+            if (typeof closeAllFilterDropdowns === 'function') closeAllFilterDropdowns();
         });
 
+        // OPSI B: Klik kotak centang = Multi-Select (dropdown tetap terbuka)
         checkbox.addEventListener('click', function (e) {
             e.stopPropagation();
             isDefaultScaleLoaded = true;
             if (this.checked) {
                 itemDiv.classList.add('checked');
-                if (!selectedScales.includes(this.value)) selectedScales.push(this.value);
+                if (!selectedScales.some(val => isScaleMatched(val, [sc]))) selectedScales.push(sc);
             } else {
                 itemDiv.classList.remove('checked');
-                selectedScales = selectedScales.filter(val => val !== this.value);
+                selectedScales = selectedScales.filter(val => !isScaleMatched(val, [sc]));
             }
-            isAllScalesSelected = (selectedScales.length === rawScales.length);
+            isAllScalesSelected = (rawScales.length > 0 && rawScales.every(r => isScaleMatched(r, selectedScales)));
             updateScaleDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) {
-                updateFiltersCascade();
-            } else {
-                populateStandardYearOptions();
-                markFilterModified();
-            }
+            syncCascadingDropdownOptions('scale');
         });
 
         itemDiv.appendChild(checkbox);
@@ -289,6 +303,7 @@ function populateStandardScaleOptions(theme = currentDashboardTheme) {
     });
 
     scaleCheckboxContainer.appendChild(gridDiv);
+    appendDropdownFooter(scaleCheckboxContainer);
     updateScaleDropdownLabel();
 }
 
@@ -446,8 +461,7 @@ function populateStandardYearOptions() {
             cb.closest('.ux-checkbox-item')?.classList.add('checked');
         });
         updateYearDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) updateFiltersCascade(); else { populateStandardMethodOptions(); markFilterModified(); }
+        syncCascadingDropdownOptions('year');
     });
     quickBar.querySelector('#btn-quick-year-clear').addEventListener('click', function (e) {
         e.stopPropagation();
@@ -458,8 +472,7 @@ function populateStandardYearOptions() {
             cb.closest('.ux-checkbox-item')?.classList.remove('checked');
         });
         updateYearDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) updateFiltersCascade(); else { populateStandardMethodOptions(); markFilterModified(); }
+        syncCascadingDropdownOptions('year');
     });
     yearCheckboxContainer.appendChild(quickBar);
 
@@ -489,35 +502,33 @@ function populateStandardYearOptions() {
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.value = yr;
+        checkbox.title = 'Centang untuk memilih lebih dari satu tahun';
 
         const textSpan = document.createElement('span');
         textSpan.innerText = yr;
+        textSpan.title = `Klik teks untuk pilih cepat Tahun ${yr} saja & tutup dropdown`;
 
         if (selectedYears.includes(yr)) {
             checkbox.checked = true;
             itemDiv.classList.add('checked');
         }
 
-        const toggleSelection = () => {
-            checkbox.checked = !checkbox.checked;
-            if (checkbox.checked) {
-                itemDiv.classList.add('checked');
-                if (!selectedYears.includes(yr)) selectedYears.push(yr);
-            } else {
-                itemDiv.classList.remove('checked');
-                selectedYears = selectedYears.filter(val => val !== yr);
-            }
-            isAllYearsSelected = (selectedYears.length === rawYears.length);
-            updateYearDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) updateFiltersCascade(); else { populateStandardMethodOptions(); markFilterModified(); }
-        };
-
+        // OPSI B: Klik teks/baris = Pilih Tunggal (Quick-Pick) & otomatis tutup dropdown
         itemDiv.addEventListener('click', function (e) {
             e.stopPropagation();
-            toggleSelection();
+            selectedYears = [yr];
+            isAllYearsSelected = (rawYears.length === 1);
+            yearCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                const match = (cb.value === yr);
+                cb.checked = match;
+                cb.closest('.ux-checkbox-item')?.classList.toggle('checked', match);
+            });
+            updateYearDropdownLabel();
+            syncCascadingDropdownOptions('year');
+            if (typeof closeAllFilterDropdowns === 'function') closeAllFilterDropdowns();
         });
 
+        // OPSI B: Klik kotak centang = Multi-Select (dropdown tetap terbuka)
         checkbox.addEventListener('click', function (e) {
             e.stopPropagation();
             if (this.checked) {
@@ -529,8 +540,7 @@ function populateStandardYearOptions() {
             }
             isAllYearsSelected = (selectedYears.length === rawYears.length);
             updateYearDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) updateFiltersCascade(); else { populateStandardMethodOptions(); markFilterModified(); }
+            syncCascadingDropdownOptions('year');
         });
 
         itemDiv.appendChild(checkbox);
@@ -539,6 +549,7 @@ function populateStandardYearOptions() {
     });
 
     yearCheckboxContainer.appendChild(gridDiv);
+    appendDropdownFooter(yearCheckboxContainer);
     updateYearDropdownLabel();
     populateStandardMethodOptions();
 }
@@ -611,8 +622,7 @@ function populateStandardMethodOptions() {
             cb.closest('.ux-checkbox-item')?.classList.add('checked');
         });
         updateMethodDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
+        syncCascadingDropdownOptions('method');
     });
     quickBar.querySelector('#btn-quick-method-clear').addEventListener('click', function (e) {
         e.stopPropagation();
@@ -623,8 +633,7 @@ function populateStandardMethodOptions() {
             cb.closest('.ux-checkbox-item')?.classList.remove('checked');
         });
         updateMethodDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
+        syncCascadingDropdownOptions('method');
     });
     methodCheckboxContainer.appendChild(quickBar);
 
@@ -651,35 +660,33 @@ function populateStandardMethodOptions() {
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.value = met;
+        checkbox.title = 'Centang untuk memilih lebih dari satu metode';
 
         const textSpan = document.createElement('span');
         textSpan.innerText = met;
+        textSpan.title = `Klik teks untuk pilih cepat "${met}" saja & tutup dropdown`;
 
         if (selectedMethods.includes(met)) {
             checkbox.checked = true;
             itemDiv.classList.add('checked');
         }
 
-        const toggleSelection = () => {
-            checkbox.checked = !checkbox.checked;
-            if (checkbox.checked) {
-                itemDiv.classList.add('checked');
-                if (!selectedMethods.includes(met)) selectedMethods.push(met);
-            } else {
-                itemDiv.classList.remove('checked');
-                selectedMethods = selectedMethods.filter(val => val !== met);
-            }
-            isAllMethodsSelected = (selectedMethods.length === rawMethods.length);
-            updateMethodDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
-        };
-
+        // OPSI B: Klik teks/baris = Pilih Tunggal (Quick-Pick) & otomatis tutup dropdown
         itemDiv.addEventListener('click', function (e) {
             e.stopPropagation();
-            toggleSelection();
+            selectedMethods = [met];
+            isAllMethodsSelected = (rawMethods.length === 1);
+            methodCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                const match = (cb.value === met);
+                cb.checked = match;
+                cb.closest('.ux-checkbox-item')?.classList.toggle('checked', match);
+            });
+            updateMethodDropdownLabel();
+            syncCascadingDropdownOptions('method');
+            if (typeof closeAllFilterDropdowns === 'function') closeAllFilterDropdowns();
         });
 
+        // OPSI B: Klik kotak centang = Multi-Select (dropdown tetap terbuka)
         checkbox.addEventListener('click', function (e) {
             e.stopPropagation();
             if (this.checked) {
@@ -691,8 +698,7 @@ function populateStandardMethodOptions() {
             }
             isAllMethodsSelected = (selectedMethods.length === rawMethods.length);
             updateMethodDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
+            syncCascadingDropdownOptions('method');
         });
 
         itemDiv.appendChild(checkbox);
@@ -701,6 +707,7 @@ function populateStandardMethodOptions() {
     });
 
     methodCheckboxContainer.appendChild(gridDiv);
+    appendDropdownFooter(methodCheckboxContainer);
     updateMethodDropdownLabel();
 }
 
@@ -749,8 +756,7 @@ function repopulateScaleCheckboxes(filteredData) {
             cb.closest('.ux-checkbox-item')?.classList.add('checked');
         });
         updateScaleDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
+        syncCascadingDropdownOptions('scale');
     });
     quickBar.querySelector('#btn-repop-scale-clear').addEventListener('click', function (e) {
         e.stopPropagation();
@@ -762,8 +768,7 @@ function repopulateScaleCheckboxes(filteredData) {
             cb.closest('.ux-checkbox-item')?.classList.remove('checked');
         });
         updateScaleDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
+        syncCascadingDropdownOptions('scale');
     });
     scaleCheckboxContainer.appendChild(quickBar);
 
@@ -774,9 +779,10 @@ function repopulateScaleCheckboxes(filteredData) {
     if (isMutakhir && isAllScalesSelected) {
         selectedScales = [...rawScales];
     } else {
-        previouslyChecked.forEach(prev => {
-            if (rawScales.some(r => isScaleMatched(r, [prev]))) {
-                selectedScales.push(prev);
+        // FIX BUG #1: Simpan nilai kanonik dari rawScales (bukan string lama '5000' vs '1:5.000')
+        rawScales.forEach(r => {
+            if (previouslyChecked.some(prev => isScaleMatched(r, [prev]))) {
+                selectedScales.push(r);
             }
         });
     }
@@ -788,12 +794,14 @@ function repopulateScaleCheckboxes(filteredData) {
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.value = sc;
+        checkbox.title = 'Centang untuk memilih lebih dari satu skala';
 
         let numVal = getNumericScale(sc);
         let labelText = (numVal > 0) ? `1:${numVal.toLocaleString('id-ID')}` : sc;
 
         const textSpan = document.createElement('span');
         textSpan.innerText = labelText;
+        textSpan.title = `Klik teks untuk pilih cepat ${labelText} saja & tutup dropdown`;
 
         const isChecked = selectedScales.length > 0 && isScaleMatched(sc, selectedScales);
         if (isChecked) {
@@ -801,41 +809,36 @@ function repopulateScaleCheckboxes(filteredData) {
             itemDiv.classList.add('checked');
         }
 
-        const toggleSelection = () => {
-            isDefaultScaleLoaded = true;
-            checkbox.checked = !checkbox.checked;
-            if (checkbox.checked) {
-                itemDiv.classList.add('checked');
-                if (!selectedScales.includes(sc)) selectedScales.push(sc);
-            } else {
-                itemDiv.classList.remove('checked');
-                selectedScales = selectedScales.filter(val => val !== sc);
-            }
-            isAllScalesSelected = (selectedScales.length === rawScales.length);
-            updateScaleDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
-        };
-
+        // OPSI B: Klik teks/baris = Pilih Tunggal (Quick-Pick) & otomatis tutup dropdown
         itemDiv.addEventListener('click', function (e) {
             e.stopPropagation();
-            toggleSelection();
+            isDefaultScaleLoaded = true;
+            selectedScales = [sc];
+            isAllScalesSelected = (rawScales.length === 1);
+            scaleCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                const match = isScaleMatched(cb.value, [sc]);
+                cb.checked = match;
+                cb.closest('.ux-checkbox-item')?.classList.toggle('checked', match);
+            });
+            updateScaleDropdownLabel();
+            syncCascadingDropdownOptions('scale');
+            if (typeof closeAllFilterDropdowns === 'function') closeAllFilterDropdowns();
         });
 
+        // OPSI B: Klik kotak centang = Multi-Select (dropdown tetap terbuka)
         checkbox.addEventListener('click', function (e) {
             e.stopPropagation();
             isDefaultScaleLoaded = true;
             if (this.checked) {
                 itemDiv.classList.add('checked');
-                if (!selectedScales.includes(this.value)) selectedScales.push(this.value);
+                if (!selectedScales.some(val => isScaleMatched(val, [sc]))) selectedScales.push(sc);
             } else {
                 itemDiv.classList.remove('checked');
-                selectedScales = selectedScales.filter(val => val !== this.value);
+                selectedScales = selectedScales.filter(val => !isScaleMatched(val, [sc]));
             }
-            isAllScalesSelected = (selectedScales.length === rawScales.length);
+            isAllScalesSelected = (rawScales.length > 0 && rawScales.every(r => isScaleMatched(r, selectedScales)));
             updateScaleDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
+            syncCascadingDropdownOptions('scale');
         });
 
         itemDiv.appendChild(checkbox);
@@ -844,6 +847,7 @@ function repopulateScaleCheckboxes(filteredData) {
     });
 
     scaleCheckboxContainer.appendChild(gridDiv);
+    appendDropdownFooter(scaleCheckboxContainer);
     isDefaultScaleLoaded = true;
     updateScaleDropdownLabel();
 }
@@ -943,8 +947,7 @@ function repopulateYearCheckboxes(filteredData) {
             cb.closest('.ux-checkbox-item')?.classList.add('checked');
         });
         updateYearDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) updateFiltersCascade(); else { populateStandardMethodOptions(); markFilterModified(); }
+        syncCascadingDropdownOptions('year');
     });
     quickBar.querySelector('#btn-repop-year-clear').addEventListener('click', function (e) {
         e.stopPropagation();
@@ -955,8 +958,7 @@ function repopulateYearCheckboxes(filteredData) {
             cb.closest('.ux-checkbox-item')?.classList.remove('checked');
         });
         updateYearDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) updateFiltersCascade(); else { populateStandardMethodOptions(); markFilterModified(); }
+        syncCascadingDropdownOptions('year');
     });
     yearCheckboxContainer.appendChild(quickBar);
 
@@ -967,9 +969,9 @@ function repopulateYearCheckboxes(filteredData) {
     if (isMutakhir && isAllYearsSelected) {
         selectedYears = [...rawYears];
     } else {
-        previouslyChecked.forEach(prev => {
-            if (rawYears.some(r => isYearMatched(r, null, [prev]))) {
-                selectedYears.push(prev);
+        rawYears.forEach(r => {
+            if (previouslyChecked.some(prev => isYearMatched(r, null, [prev]))) {
+                selectedYears.push(r);
             }
         });
     }
@@ -981,9 +983,11 @@ function repopulateYearCheckboxes(filteredData) {
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.value = yr;
+        checkbox.title = 'Centang untuk memilih lebih dari satu tahun';
 
         const textSpan = document.createElement('span');
         textSpan.innerText = yr;
+        textSpan.title = `Klik teks untuk pilih cepat Tahun ${yr} saja & tutup dropdown`;
 
         const isCheckedYear = selectedYears.includes(yr);
         if (isCheckedYear) {
@@ -991,26 +995,22 @@ function repopulateYearCheckboxes(filteredData) {
             itemDiv.classList.add('checked');
         }
 
-        const toggleSelection = () => {
-            checkbox.checked = !checkbox.checked;
-            if (checkbox.checked) {
-                itemDiv.classList.add('checked');
-                if (!selectedYears.includes(yr)) selectedYears.push(yr);
-            } else {
-                itemDiv.classList.remove('checked');
-                selectedYears = selectedYears.filter(val => val !== yr);
-            }
-            isAllYearsSelected = (selectedYears.length === rawYears.length);
-            updateYearDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) updateFiltersCascade(); else { populateStandardMethodOptions(); markFilterModified(); }
-        };
-
+        // OPSI B: Klik teks/baris = Pilih Tunggal (Quick-Pick) & otomatis tutup dropdown
         itemDiv.addEventListener('click', function (e) {
             e.stopPropagation();
-            toggleSelection();
+            selectedYears = [yr];
+            isAllYearsSelected = (rawYears.length === 1);
+            yearCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                const match = (cb.value === yr);
+                cb.checked = match;
+                cb.closest('.ux-checkbox-item')?.classList.toggle('checked', match);
+            });
+            updateYearDropdownLabel();
+            syncCascadingDropdownOptions('year');
+            if (typeof closeAllFilterDropdowns === 'function') closeAllFilterDropdowns();
         });
 
+        // OPSI B: Klik kotak centang = Multi-Select (dropdown tetap terbuka)
         checkbox.addEventListener('click', function (e) {
             e.stopPropagation();
             if (this.checked) {
@@ -1022,8 +1022,7 @@ function repopulateYearCheckboxes(filteredData) {
             }
             isAllYearsSelected = (selectedYears.length === rawYears.length);
             updateYearDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) updateFiltersCascade(); else { populateStandardMethodOptions(); markFilterModified(); }
+            syncCascadingDropdownOptions('year');
         });
 
         itemDiv.appendChild(checkbox);
@@ -1032,6 +1031,7 @@ function repopulateYearCheckboxes(filteredData) {
     });
 
     yearCheckboxContainer.appendChild(gridDiv);
+    appendDropdownFooter(yearCheckboxContainer);
     updateYearDropdownLabel();
     if (!isDataLoadedAndActive) populateStandardMethodOptions();
 }
@@ -1082,8 +1082,7 @@ function repopulateMethodCheckboxes(filteredData) {
             cb.closest('.ux-checkbox-item')?.classList.add('checked');
         });
         updateMethodDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
+        syncCascadingDropdownOptions('method');
     });
     quickBar.querySelector('#btn-repop-method-clear').addEventListener('click', function (e) {
         e.stopPropagation();
@@ -1094,8 +1093,7 @@ function repopulateMethodCheckboxes(filteredData) {
             cb.closest('.ux-checkbox-item')?.classList.remove('checked');
         });
         updateMethodDropdownLabel();
-        activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-        if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
+        syncCascadingDropdownOptions('method');
     });
     methodCheckboxContainer.appendChild(quickBar);
 
@@ -1115,35 +1113,33 @@ function repopulateMethodCheckboxes(filteredData) {
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.value = met;
+        checkbox.title = 'Centang untuk memilih lebih dari satu metode';
 
         const textSpan = document.createElement('span');
         textSpan.innerText = met;
+        textSpan.title = `Klik teks untuk pilih cepat "${met}" saja & tutup dropdown`;
 
         if (selectedMethods.includes(met)) {
             checkbox.checked = true;
             itemDiv.classList.add('checked');
         }
 
-        const toggleSelection = () => {
-            checkbox.checked = !checkbox.checked;
-            if (checkbox.checked) {
-                itemDiv.classList.add('checked');
-                if (!selectedMethods.includes(met)) selectedMethods.push(met);
-            } else {
-                itemDiv.classList.remove('checked');
-                selectedMethods = selectedMethods.filter(val => val !== met);
-            }
-            isAllMethodsSelected = (selectedMethods.length === rawMethods.length);
-            updateMethodDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
-        };
-
+        // OPSI B: Klik teks/baris = Pilih Tunggal (Quick-Pick) & otomatis tutup dropdown
         itemDiv.addEventListener('click', function (e) {
             e.stopPropagation();
-            toggleSelection();
+            selectedMethods = [met];
+            isAllMethodsSelected = (rawMethods.length === 1);
+            methodCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                const match = (cb.value === met);
+                cb.checked = match;
+                cb.closest('.ux-checkbox-item')?.classList.toggle('checked', match);
+            });
+            updateMethodDropdownLabel();
+            syncCascadingDropdownOptions('method');
+            if (typeof closeAllFilterDropdowns === 'function') closeAllFilterDropdowns();
         });
 
+        // OPSI B: Klik kotak centang = Multi-Select (dropdown tetap terbuka)
         checkbox.addEventListener('click', function (e) {
             e.stopPropagation();
             if (this.checked) {
@@ -1155,8 +1151,7 @@ function repopulateMethodCheckboxes(filteredData) {
             }
             isAllMethodsSelected = (selectedMethods.length === rawMethods.length);
             updateMethodDropdownLabel();
-            activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation();
-            if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified();
+            syncCascadingDropdownOptions('method');
         });
 
         itemDiv.appendChild(checkbox);
@@ -1165,6 +1160,7 @@ function repopulateMethodCheckboxes(filteredData) {
     });
 
     methodCheckboxContainer.appendChild(gridDiv);
+    appendDropdownFooter(methodCheckboxContainer);
     updateMethodDropdownLabel();
 }
 
@@ -1288,8 +1284,16 @@ function updateFiltersCascade() {
 
     const hanyaMutakhir = switchMutakhir.checked;
 
-    if (selectedScales.length === 0) { timelineControl.style.display = 'none'; stopTimelineAnimation(); activeTimelineYear = null; }
-    else { timelineControl.style.display = 'flex'; }
+    if (selectedScales.length === 0) {
+        if (timelineControl) timelineControl.style.display = 'none';
+        if (typeof btnToggleTimeline !== 'undefined' && btnToggleTimeline) btnToggleTimeline.classList.remove('active');
+        stopTimelineAnimation();
+        activeTimelineYear = null;
+    } else if (typeof syncTimelineVisibility === 'function') {
+        syncTimelineVisibility();
+    } else if (timelineControl) {
+        timelineControl.style.display = 'flex';
+    }
 
     // LANGKAH 1: Filter spasial dan job sekali saja di RAM (High Performance)
     const spatialMatchedFeatures = [];
