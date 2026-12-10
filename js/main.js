@@ -56,24 +56,50 @@ switchMutakhir.addEventListener('change', function () {
     }
 
     if (this.checked) {
-        isAllScalesSelected = true;
         const availScales = getStandardAvailableScales();
-        selectedScales = [...availScales];
+        if (selectedScales.length > 0) {
+            // Pertahankan skala pilihan user yang memiliki data termutakhir (< 5 thn)
+            const keptScales = availScales.filter(r => selectedScales.some(s => isScaleMatched(r, [s])));
+            selectedScales = keptScales;
+            isAllScalesSelected = (availScales.length > 0 && keptScales.length === availScales.length);
+        } else {
+            selectedScales = [...availScales];
+            isAllScalesSelected = true;
+        }
 
-        isAllYearsSelected = true;
         const availYears = getStandardAvailableYears();
-        selectedYears = [...availYears];
+        if (selectedYears.length > 0) {
+            const keptYears = availYears.filter(y => selectedYears.includes(y));
+            selectedYears = keptYears.length > 0 ? keptYears : [...availYears];
+            isAllYearsSelected = (availYears.length > 0 && selectedYears.length === availYears.length);
+        } else {
+            selectedYears = [...availYears];
+            isAllYearsSelected = true;
+        }
 
-        isAllMethodsSelected = true;
         const availMethods = getStandardAvailableMethods();
-        selectedMethods = [...availMethods];
+        if (selectedMethods.length > 0) {
+            const keptMethods = availMethods.filter(m => selectedMethods.includes(m));
+            selectedMethods = keptMethods.length > 0 ? keptMethods : [...availMethods];
+            isAllMethodsSelected = (availMethods.length > 0 && selectedMethods.length === availMethods.length);
+        } else {
+            selectedMethods = [...availMethods];
+            isAllMethodsSelected = true;
+        }
     } else {
-        isAllScalesSelected = false;
-        selectedScales = [];
-        isAllYearsSelected = false;
-        selectedYears = [];
-        isAllMethodsSelected = false;
-        selectedMethods = [];
+        // Saat dimatikan, pertahankan pilihan spesifik user; hanya kosongkan yang sebelumnya auto-terpilih semua
+        if (isAllScalesSelected) {
+            selectedScales = [];
+            isAllScalesSelected = false;
+        }
+        if (isAllYearsSelected) {
+            selectedYears = [];
+            isAllYearsSelected = false;
+        }
+        if (isAllMethodsSelected) {
+            selectedMethods = [];
+            isAllMethodsSelected = false;
+        }
     }
 
     populateStandardScaleOptions();

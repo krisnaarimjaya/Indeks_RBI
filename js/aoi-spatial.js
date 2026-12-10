@@ -307,7 +307,13 @@ async function showSpatialAvailabilitySummary(options) {
     }
     if (locNameEl) locNameEl.innerText = name || 'Wilayah Terpilih';
     if (resultTextEl) {
-        resultTextEl.innerHTML = '<div style="padding:20px; text-align:center; color:#64748b; font-size:12px;">Menganalisis ketersediaan data spasial untuk wilayah ini...</div>';
+        resultTextEl.innerHTML = `
+            <div style="padding:22px 14px; text-align:center; color:#475569; font-size:12px; display:flex; flex-direction:column; align-items:center; gap:10px;">
+                <div class="recap-spinner" style="width:22px; height:22px; border-width:2.5px;"></div>
+                <div style="font-weight:600; color:#1e293b;">Menganalisis ketersediaan data spasial...</div>
+                <div style="font-size:11px; color:#64748b;">Menghitung irisan poligon untuk wilayah <b>${name || 'terpilih'}</b></div>
+            </div>
+        `;
     }
 
     if (spatialSummaryCard) {
@@ -317,7 +323,10 @@ async function showSpatialAvailabilitySummary(options) {
     }
 
     openModal('aoi-result-modal');
-    openMapLegend();
+    if (typeof minimizeMapLegend === 'function') minimizeMapLegend();
+
+    // Beri jeda 1 frame agar animasi spinner & batas poligon tampil mulus sebelum komputasi spasial
+    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 20)));
 
     // Pastikan data telah dimuat ke memori
     await ensureDataLoadedForSpatialQuery();
@@ -366,9 +375,9 @@ async function showSpatialAvailabilitySummary(options) {
         dlCountBadge.innerText = `${candidateFeatures.length.toLocaleString('id-ID')} Lembar`;
     }
 
-    // 3. Kelompokkan & Agregasi Berdasarkan Skala
+    // 3. Kelompokkan & Agregasi Berdasarkan Skala (O(N) dengan Set agar instan bahkan untuk Region 20.000+ lembar)
     const scaleMap = {};
-    const allNlpList = [];
+    const allNlpSet = new Set();
     const allYears = new Set();
     const allMetodes = new Set();
 
@@ -376,7 +385,7 @@ async function showSpatialAvailabilitySummary(options) {
         const p = feat.properties || {};
         const rawSc = (p[keySkala] ?? '').toString().trim() || 'Lainnya';
         const nlp = (p['nomor_peta'] || p['nlp'] || p['no_peta'] || p['nama_peta'] || p[keyNamaPek] || '').toString().trim();
-        if (nlp && !allNlpList.includes(nlp)) allNlpList.push(nlp);
+        if (nlp) allNlpSet.add(nlp);
 
         const yr = (p[keyThnBuat] ?? '').toString().trim();
         if (yr && yr !== '-' && yr !== 'undefined' && yr !== 'null') allYears.add(yr);
@@ -402,11 +411,11 @@ async function showSpatialAvailabilitySummary(options) {
         if (yr && yr !== '-' && yr !== 'undefined') scaleMap[rawSc].years.add(yr);
         if (met && met !== '-' && met !== 'undefined') scaleMap[rawSc].metodes.add(met);
     });
+    const allNlpList = Array.from(allNlpSet);
 
-    // Akumulasi luas tertutup per skala dari irisan jika tersedia, atau dari kandidat lembar indeks
-    const areaSourceFeatures = (intersectedFeatures && intersectedFeatures.length > 0)
-        ? intersectedFeatures
-        : candidateFeatures;
+    // Akumulasi luas tertutup per skala (prioritaskan atribut luas BIG yang sudah terhitung agar 100x lebih cepat dari turf.area)
+    const hasCustomIntersection = (intersectedFeatures && intersectedFeatures.length > 0);
+    const areaSourceFeatures = hasCustomIntersection ? intersectedFeatures : candidateFeatures;
 
     areaSourceFeatures.forEach(feat => {
         const p = feat.properties || {};
@@ -414,12 +423,12 @@ async function showSpatialAvailabilitySummary(options) {
         if (!scaleMap[rawSc]) return;
 
         let fAreaM2 = 0;
-        if (typeof turf !== 'undefined' && feat.geometry) {
-            try { fAreaM2 = turf.area(feat); } catch (e) { }
-        }
-        if (fAreaM2 === 0) {
+        if (!hasCustomIntersection) {
             const rawLuas = parseFloat(p[keyLuas]);
             if (rawLuas > 0) fAreaM2 = rawLuas * 1000000;
+        }
+        if (fAreaM2 === 0 && typeof turf !== 'undefined' && feat.geometry) {
+            try { fAreaM2 = turf.area(feat); } catch (e) { }
         }
         scaleMap[rawSc].areaM2 += fAreaM2;
     });
@@ -458,31 +467,37 @@ async function showSpatialAvailabilitySummary(options) {
         const scKm2 = scItem.areaM2 / 1000000;
         let scPct = totalAreaKm2 > 0 ? Math.min(100, Math.round((scKm2 / totalAreaKm2) * 100)) : 100;
 
+        const isBboxMode = (type === 'geocoding' && !polygon);
         let scBadge = '';
-        if (scPct >= 95 || (scItem.count > 0 && overallCoveragePct >= 95)) {
-            scBadge = `<span style="display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; padding: 2.5px 8px; border-radius: 12px; font-size: 10px; font-weight: 700; line-height: 1.2;">Tersedia Penuh</span>`;
+        if (isBboxMode) {
+            scBadge = scItem.count > 0
+                ? `<span style="display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; padding: 2px 8px; border-radius: 12px; font-size: 9.5px; font-weight: 700; line-height: 1.2;">Tersedia</span>`
+                : `<span style="display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 2px 7px; border-radius: 12px; font-size: 9.5px; font-weight: 700; line-height: 1.2;">Belum Ada</span>`;
+        } else if (scPct >= 95) {
+            scBadge = `<span style="display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; padding: 2px 7px; border-radius: 12px; font-size: 9.5px; font-weight: 700; line-height: 1.2;">Tersedia Penuh</span>`;
         } else if (scPct > 0) {
-            scBadge = `<span style="display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; background: #fff8e1; color: #b45309; border: 1px solid #fde68a; padding: 2.5px 8px; border-radius: 12px; font-size: 10px; font-weight: 700; line-height: 1.2;">Sebagian (~${scPct}%)</span>`;
+            scBadge = `<span style="display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; background: #fff8e1; color: #b45309; border: 1px solid #fde68a; padding: 2px 7px; border-radius: 12px; font-size: 9.5px; font-weight: 700; line-height: 1.2;">Sebagian (~${scPct}%)</span>`;
         } else {
-            scBadge = `<span style="display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 2.5px 8px; border-radius: 12px; font-size: 10px; font-weight: 700; line-height: 1.2;">Belum Ada</span>`;
+            scBadge = `<span style="display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 2px 7px; border-radius: 12px; font-size: 9.5px; font-weight: 700; line-height: 1.2;">Belum Ada</span>`;
         }
 
         const yearsArr = Array.from(scItem.years).map(Number).filter(n => !isNaN(n)).sort((a, b) => b - a).join(', ') || '-';
         const metArr = Array.from(scItem.metodes).slice(0, 2).join(', ') || '-';
 
         tableRowsHtml += `
-            <tr style="border-bottom: 1px solid #f1f5f9; cursor: pointer;" onclick="zoomToScaleExtent('${numVal}')" title="Klik untuk zoom ke cakupan skala ${labelSc}">
-                <td style="padding: 7px 8px; font-weight: 700; color: #0284c7; white-space: nowrap;">${labelSc}</td>
-                <td style="padding: 7px 8px; text-align: center; font-weight: 700; color: #0f172a; white-space: nowrap;">${scItem.count.toLocaleString('id-ID')} Lembar</td>
-                <td style="padding: 7px 8px; text-align: right; color: #334155; white-space: nowrap;">${scKm2 > 0 ? scKm2.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' km²' : '-'}</td>
-                <td style="padding: 7px 8px; color: #475569; font-size: 10.5px; white-space: nowrap;">${yearsArr}</td>
-                <td style="padding: 7px 8px; color: #475569; font-size: 10.5px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${Array.from(scItem.metodes).join(', ')}">${metArr}</td>
-                <td style="padding: 7px 8px; text-align: center; white-space: nowrap;">${scBadge}</td>
+            <tr style="border-bottom: 1px solid #f1f5f9; cursor: pointer;" onclick="filterAndZoomScaleFromSpatial('${numVal}')" title="Klik untuk memfilter peta ke skala ${labelSc} &amp; zoom ke cakupannya">
+                <td style="padding: 6px 6px; font-weight: 700; color: #0284c7; white-space: nowrap;">${labelSc}</td>
+                <td style="padding: 6px 5px; text-align: right; font-weight: 700; color: #0f172a; white-space: nowrap;">${scItem.count.toLocaleString('id-ID')}</td>
+                <td style="padding: 6px 6px; text-align: right; color: #334155; white-space: nowrap;">${scKm2 > 0 ? scKm2.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' km²' : '-'}</td>
+                <td style="padding: 6px 5px; color: #475569; font-size: 10px; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${yearsArr}">${yearsArr}</td>
+                <td style="padding: 6px 5px; color: #475569; font-size: 10px; max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${Array.from(scItem.metodes).join(', ')}">${metArr}</td>
+                <td style="padding: 6px 5px; text-align: center; white-space: nowrap;">${scBadge}</td>
             </tr>
         `;
     });
 
     // Alert status banner
+    const isBboxQuery = (type === 'geocoding' && !polygon);
     let alertBannerHtml = '';
     if (candidateFeatures.length === 0) {
         alertBannerHtml = `
@@ -491,23 +506,32 @@ async function showSpatialAvailabilitySummary(options) {
                 <div><strong>Data Belum Tersedia:</strong> Belum ditemukan lembar indeks peta pada area ini untuk tema layer yang aktif saat ini.</div>
             </div>
         `;
+    } else if (isBboxQuery) {
+        alertBannerHtml = `
+            <div style="background:#f0f9ff; color:#075985; border:1px solid #bae6fd; padding:9px 12px; border-radius:8px; font-size:11.5px; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+                <span style="font-size:15px;">🗺️</span>
+                <div><strong>Indeks Ditemukan (${sortedScales.length} Skala):</strong> Pencarian wilayah menggunakan kotak batas perkiraan (<i>Bounding Box</i>). Untuk analisis % cakupan presisi, gunakan fitur <b>Upload AOI</b> (.shp/.geojson).</div>
+            </div>
+        `;
     } else if (overallCoveragePct >= 95) {
         alertBannerHtml = `
             <div style="background:#f0fdf4; color:#166534; border:1px solid #bbf7d0; padding:10px 14px; border-radius:8px; font-size:12px; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
                 <span style="font-size:16px;">✅</span>
-                <div><strong>Cakupan Lengkap (100%):</strong> Seluruh area pencarian telah ter-cover oleh data indeks peta BIG.</div>
+                <div><strong>Cakupan Lengkap (100%):</strong> Seluruh area AOI telah ter-cover oleh data indeks peta BIG.</div>
             </div>
         `;
     } else {
         alertBannerHtml = `
             <div style="background:#fffbeb; color:#92400e; border:1px solid #fde68a; padding:10px 14px; border-radius:8px; font-size:12px; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
                 <span style="font-size:16px;">ℹ️</span>
-                <div><strong>Cakupan Sebagian (~${overallCoveragePct}%):</strong> Ditemukan data pada beberapa skala, namun terdapat bagian yang belum terpetakan.</div>
+                <div><strong>Cakupan Sebagian (~${overallCoveragePct}%):</strong> Ditemukan data pada beberapa skala, namun terdapat bagian AOI yang belum terpetakan.</div>
             </div>
         `;
     }
 
     // Kartu Ringkasan KPI
+    const areaCardTitle = isBboxQuery ? 'Luas BBOX' : 'Luas AOI';
+    const areaCardSub = isBboxQuery ? 'km² Kotak Batas' : 'km² Poligon AOI';
     const kpiCardsHtml = `
         <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px;">
             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; text-align: center;">
@@ -516,9 +540,9 @@ async function showSpatialAvailabilitySummary(options) {
                 <div style="font-size: 9.5px; color: #94a3b8;">Lembar Peta</div>
             </div>
             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; text-align: center;">
-                <div style="font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700;">Luas Wilayah</div>
+                <div style="font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700;">${areaCardTitle}</div>
                 <div style="font-size: 17px; font-weight: 800; color: #0f766e; margin-top: 2px;">${totalAreaKm2 > 0 ? totalAreaKm2.toLocaleString('id-ID', { maximumFractionDigits: 1 }) : '-'}</div>
-                <div style="font-size: 9.5px; color: #94a3b8;">km² Luas Area</div>
+                <div style="font-size: 9.5px; color: #94a3b8;">${areaCardSub}</div>
             </div>
             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; text-align: center;">
                 <div style="font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700;">Skala Tersedia</div>
@@ -540,18 +564,18 @@ async function showSpatialAvailabilitySummary(options) {
             <div style="margin-top: 10px;">
                 <div style="font-weight: 700; font-size: 11.5px; color: #334155; margin-bottom: 6px; display:flex; justify-content:space-between; align-items:center;">
                     <span>Rincian Indeks per Skala:</span>
-                    <span style="font-size:10px; font-weight:normal; color:#64748b;">(Pilih skala di panel filter untuk melihat visualisasi peta)</span>
+                    <span style="font-size:10px; font-weight:normal; color:#64748b;">(Klik baris skala untuk memfilter &amp; zoom peta)</span>
                 </div>
                 <div style="max-height: 220px; overflow-y: auto; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
-                    <table style="width: 100%; min-width: 480px; border-collapse: collapse; font-size: 11px; background: #ffffff;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 10.5px; background: #ffffff;">
                         <thead>
                             <tr style="background: #f1f5f9; color: #475569; position: sticky; top: 0; z-index: 1;">
-                                <th style="padding: 7px 8px; text-align: left; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">Skala</th>
-                                <th style="padding: 7px 8px; text-align: center; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">Jml Indeks</th>
-                                <th style="padding: 7px 8px; text-align: right; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">Luas Cakupan</th>
-                                <th style="padding: 7px 8px; text-align: left; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">Tahun</th>
-                                <th style="padding: 7px 8px; text-align: left; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">Metode/Sumber</th>
-                                <th style="padding: 7px 8px; text-align: center; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">Status</th>
+                                <th style="padding: 6px 6px; text-align: left; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">Skala</th>
+                                <th style="padding: 6px 5px; text-align: right; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">NLP</th>
+                                <th style="padding: 6px 6px; text-align: right; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">Luas</th>
+                                <th style="padding: 6px 6px; text-align: left; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">Tahun</th>
+                                <th style="padding: 6px 6px; text-align: left; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">Metode</th>
+                                <th style="padding: 6px 6px; text-align: center; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">Status</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -629,7 +653,65 @@ async function showSpatialAvailabilitySummary(options) {
     }
 
     if (btnReopenAoiResult) btnReopenAoiResult.style.display = 'flex';
+    if (typeof syncAoiTabBadge === 'function') syncAoiTabBadge();
+    // Ciutkan legenda otomatis agar kartu Ringkasan Spasial tidak bertabrakan dengan Legenda di pojok kanan bawah
+    if (typeof minimizeMapLegend === 'function') minimizeMapLegend();
 }
+
+// AKSI KLIK BARIS SKALA PADA TABEL HASIL ANALISIS SPASIAL / AOI:
+// Filter peta ke skala terpilih (di dalam batas AOI/wilayah), ciutkan kartu ringkasan, lalu zoom ke cakupannya
+window.filterAndZoomScaleFromSpatial = function (scaleNum) {
+    const targetStr = scaleNum.toString();
+    isDefaultScaleLoaded = true;
+    isAllScalesSelected = false;
+
+    // Cari nilai kanonik yang cocok di checkbox skala agar sinkron penuh
+    let canonicalVal = targetStr;
+    if (scaleCheckboxContainer) {
+        const cbs = Array.from(scaleCheckboxContainer.querySelectorAll('input[type="checkbox"]'));
+        const matchedCb = cbs.find(cb => isScaleMatched(cb.value, [targetStr]));
+        if (matchedCb) canonicalVal = matchedCb.value;
+    }
+
+    selectedScales = [canonicalVal];
+    if (scaleCheckboxContainer) {
+        scaleCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            const match = isScaleMatched(cb.value, [canonicalVal]);
+            cb.checked = match;
+            cb.closest('.ux-checkbox-item')?.classList.toggle('checked', match);
+        });
+    }
+    updateScaleDropdownLabel();
+    activeTimelineYear = null;
+    selectedJobFilter = null;
+    stopTimelineAnimation();
+
+    // Ciutkan kartu Ringkasan Spasial agar peta yang baru difilter langsung terlihat jelas
+    const spatialCard = document.getElementById('spatial-summary-card');
+    const iconCollapse = document.getElementById('icon-collapse-spatial');
+    if (spatialCard && !spatialCard.classList.contains('collapsed')) {
+        spatialCard.classList.add('collapsed');
+        if (iconCollapse) iconCollapse.style.transform = 'rotate(180deg)';
+    }
+
+    if (isDataLoadedAndActive) {
+        updateFiltersCascade();
+    } else {
+        applySelectedFilters();
+    }
+    updateActiveFilterChips();
+
+    // Zoom ke cakupan skala terpilih di dalam wilayah/AOI
+    if (typeof window.zoomToScaleExtent === 'function') {
+        setTimeout(() => { window.zoomToScaleExtent(scaleNum); }, 120);
+    }
+
+    const numVal = getNumericScale(canonicalVal);
+    const labelText = numVal > 0 ? `1:${numVal.toLocaleString('id-ID')}` : canonicalVal;
+    if (typeof showToast === 'function') {
+        showToast(`Peta difilter ke skala ${labelText} pada wilayah aktif.`);
+    }
+};
 
 
 // ============================================================
@@ -688,11 +770,44 @@ function pointInPolygonRing(x, y, ring) {
     return inside;
 }
 
+// HELPER CEPAT O(1): CEK APAKAH SEGMEN GARIS (ax,ay)-(bx,by) MEMOTONG KOTAK BBOX [minX,minY,maxX,maxY]
+function segmentIntersectsBbox(ax, ay, bx, by, box) {
+    const [minX, minY, maxX, maxY] = box;
+    if ((ax < minX && bx < minX) || (ax > maxX && bx > maxX) ||
+        (ay < minY && by < minY) || (ay > maxY && by > maxY)) {
+        return false;
+    }
+    if ((ax >= minX && ax <= maxX && ay >= minY && ay <= maxY) ||
+        (bx >= minX && bx <= maxX && by >= minY && by <= maxY)) {
+        return true;
+    }
+    // Liang-Barsky parametric clipping
+    let t0 = 0, t1 = 1;
+    const dx = bx - ax, dy = by - ay;
+    const p = [-dx, dx, -dy, dy];
+    const q = [ax - minX, maxX - ax, ay - minY, maxY - ay];
+    for (let i = 0; i < 4; i++) {
+        if (p[i] === 0) {
+            if (q[i] < 0) return false;
+        } else {
+            const t = q[i] / p[i];
+            if (p[i] < 0) {
+                if (t > t1) return false;
+                if (t > t0) t0 = t;
+            } else {
+                if (t < t0) return false;
+                if (t < t1) t1 = t;
+            }
+        }
+    }
+    return t0 <= t1;
+}
+
 // 2-PHASE SPATIAL FILTERING ENGINE (AOI UPLOAD + GEOCODER SEARCH BOX)
 function isFeatureInSpatialFilter(feature) {
     const fBox = feature._bbox || computeFeatureBbox(feature);
 
-    // 1. Evaluasi AOI Upload (Jika AOI sedang aktif)
+    // 1. Evaluasi AOI Upload / Poligon Batas Administrasi Resmi BIG
     if (currentAoiPolygon && currentAoiBbox) {
         if (!fBox) return false;
 
@@ -701,7 +816,7 @@ function isFeatureInSpatialFilter(feature) {
             return false;
         }
 
-        // FASE 2 AOI (Narrow-Phase): Fast Ray-Casting PIP terhadap ring AOI
+        // FASE 2 AOI (Narrow-Phase): Fast Ray-Casting PIP + Liang-Barsky Edge Clipping per ring pulau
         if (currentAoiRings && currentAoiRings.length > 0) {
             const fCenter = feature._center;
             for (let r = 0; r < currentAoiRings.length; r++) {
@@ -709,9 +824,11 @@ function isFeatureInSpatialFilter(feature) {
                 if (fBox[0] > ar.bbox[2] || fBox[2] < ar.bbox[0] || fBox[1] > ar.bbox[3] || fBox[3] < ar.bbox[1]) {
                     continue;
                 }
+                // Ring pulau berada sepenuhnya di dalam kotak lembar peta
                 if (ar.bbox[0] >= fBox[0] && ar.bbox[2] <= fBox[2] && ar.bbox[1] >= fBox[1] && ar.bbox[3] <= fBox[3]) {
                     return true;
                 }
+                // Pusat atau salah satu sudut lembar peta berada di dalam poligon ring
                 if (fCenter && pointInPolygonRing(fCenter[0], fCenter[1], ar.ring)) {
                     return true;
                 }
@@ -721,16 +838,13 @@ function isFeatureInSpatialFilter(feature) {
                     pointInPolygonRing(fBox[0], fBox[3], ar.ring)) {
                     return true;
                 }
-                // Cek apakah ada simpul batas AOI yang berada di dalam bounding box lembar peta
-                if (ar.ring && ar.ring.some(pt => pt[0] >= fBox[0] && pt[0] <= fBox[2] && pt[1] >= fBox[1] && pt[1] <= fBox[3])) {
-                    return true;
+                // Uji cepat apakah ada tepi segmen poligon ring yang memotong/masuk ke kotak lembar peta
+                const ring = ar.ring;
+                for (let j = 0, len = ring.length - 1; j < len; j++) {
+                    if (segmentIntersectsBbox(ring[j][0], ring[j][1], ring[j + 1][0], ring[j + 1][1], fBox)) {
+                        return true;
+                    }
                 }
-            }
-            // Fallback eksak turf untuk perpotongan garis batas antar poligon (edge intersection)
-            if (typeof turf !== 'undefined' && currentAoiPolygon && feature.geometry) {
-                try {
-                    if (turf.booleanIntersects(feature, currentAoiPolygon)) return true;
-                } catch (e) { }
             }
             return false;
         }

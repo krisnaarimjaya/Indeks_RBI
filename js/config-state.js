@@ -268,6 +268,8 @@ selectModeLayer.addEventListener('change', function () {
 // EVENT LISTENER MODE WARNA DI LEGENDA PETA
 if (legendModeWarnaSelect) {
     legendModeWarnaSelect.addEventListener('change', function () {
+        if (typeof isManualSymbologyMode !== 'undefined') isManualSymbologyMode = true;
+        if (typeof hiddenLegendClasses !== 'undefined') hiddenLegendClasses.clear();
         if (selectModeWarna && selectModeWarna !== this) {
             selectModeWarna.value = this.value;
         }

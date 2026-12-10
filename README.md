@@ -66,11 +66,13 @@ Indeks_RBI/
 │   ├── export.js                     # Ekspor Shapefile (.zip) & GeoJSON, toast & clipboard
 │   ├── tour.js                       # Panduan interaktif Driver.js
 │   └── main.js                       # Event binding global & inisialisasi aplikasi
-├── assets/                           # Aset statis (logo BIG, ikon, dll.)
+├── assets/                           # Aset statis & poligon batas administrasi resmi BIG
+│   └── admin/                        # Chunk GeoJSON tersimplifikasi (7 Region, 38 Prov, 514 Kab/Kota, 7.282 Kec)
 ├── docs/                             # Dokumentasi arsitektur teknis
 │   └── ARCHITECTURE.md
-├── scripts/                          # Utilitas pengemasan rilis (opsional, tanpa dependensi)
-│   └── pack-release.mjs
+├── scripts/                          # Utilitas pengemasan rilis & pembangkit aset admin
+│   ├── build-admin-chunks.py         # Generator chunk GeoJSON batas administrasi dari FileGDB BIG (QGIS Python)
+│   └── pack-release.mjs              # Pengemas ZIP modular & 1 file HTML tunggal untuk serah terima ke DSTIG
 ├── .github/                          # Template Issue & Pull Request GitHub
 ├── CHANGELOG.md                      # Riwayat versi rilis
 ├── CONTRIBUTING.md                   # Panduan kolaborasi tim & pembagian kerja

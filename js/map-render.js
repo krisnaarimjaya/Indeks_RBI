@@ -172,7 +172,7 @@ function selectAndHighlightLayer(layer) {
     ensureScalePanesInitialized();
     selectedHighlightLayer = L.geoJSON(layer.feature, {
         pane: 'rbi-highlight-pane',
-        renderer: scalePaneRenderers['rbi-highlight-pane'],
+        renderer: highlightPaneRenderer,
         style: {
             color: '#00ffff',
             weight: 4.5,
@@ -290,58 +290,28 @@ map.on('popupclose', function () {
 });
 
 // ============================================================
-// HIERARKI LEAFLET PANE BERDASARKAN SKALA PETA
-// Menjamin skala lebih besar (1:1.000, 1:5.000, dst.) SELALU tampil
-// dan menerima klik/hover di atas skala lebih kecil (1:250.000, 1:1.000.000)
+// PANE HIGHLIGHT NON-INTERAKTIF (TIDAK PERNAH MEMBLOKIR KLIK/HOVER)
+// + URUTAN RENDERING SKALA DETERMINISTIK PADA SINGLE CANVAS LEAFLET
 // ============================================================
-const SCALE_PANE_TIERS = [
-    { maxDenom: 1500, name: 'rbi-scale-1000', zIndex: 450 },
-    { maxDenom: 7500, name: 'rbi-scale-5000', zIndex: 445 },
-    { maxDenom: 15000, name: 'rbi-scale-10000', zIndex: 440 },
-    { maxDenom: 35000, name: 'rbi-scale-25000', zIndex: 435 },
-    { maxDenom: 75000, name: 'rbi-scale-50000', zIndex: 430 },
-    { maxDenom: 150000, name: 'rbi-scale-100000', zIndex: 425 },
-    { maxDenom: 350000, name: 'rbi-scale-250000', zIndex: 420 },
-    { maxDenom: 750000, name: 'rbi-scale-500000', zIndex: 415 },
-    { maxDenom: Infinity, name: 'rbi-scale-1000000', zIndex: 410 }
-];
-const scalePaneRenderers = {};
-let scalePanesReady = false;
+let highlightPaneReady = false;
+let highlightPaneRenderer = null;
 
 function ensureScalePanesInitialized() {
-    if (scalePanesReady) return;
-    const allPanes = [
-        { name: 'rbi-scale-other', zIndex: 405 },
-        ...SCALE_PANE_TIERS,
-        { name: 'rbi-highlight-pane', zIndex: 470 }
-    ];
-    allPanes.forEach(p => {
-        let paneEl = map.getPane(p.name);
-        if (!paneEl) {
-            paneEl = map.createPane(p.name);
-        }
-        paneEl.style.zIndex = String(p.zIndex);
-        scalePaneRenderers[p.name] = L.canvas({ pane: p.name });
-    });
-    scalePanesReady = true;
-}
-
-function getScalePaneNameForFeature(feature) {
-    const props = feature && feature.properties ? feature.properties : {};
-    const numScale = (typeof getNumericScale === 'function') ? getNumericScale(props[keySkala]) : 0;
-    if (!numScale || numScale <= 0) return 'rbi-scale-other';
-    for (let i = 0; i < SCALE_PANE_TIERS.length; i++) {
-        if (numScale <= SCALE_PANE_TIERS[i].maxDenom) {
-            return SCALE_PANE_TIERS[i].name;
-        }
+    if (highlightPaneReady) return;
+    let paneEl = map.getPane('rbi-highlight-pane');
+    if (!paneEl) {
+        paneEl = map.createPane('rbi-highlight-pane');
     }
-    return 'rbi-scale-1000000';
+    paneEl.style.zIndex = '470';
+    paneEl.style.pointerEvents = 'none';
+    highlightPaneRenderer = L.canvas({ pane: 'rbi-highlight-pane' });
+    highlightPaneReady = true;
 }
 
 function ensureGeoJsonLayer() {
     ensureScalePanesInitialized();
     if (!geojsonLayer) {
-        const layerOptions = {
+        geojsonLayer = L.geoJSON(null, {
             style: getFeatureStyle,
             onEachFeature: function (feature, layer) {
                 // INTERAKSI HOVER & KLIK CEPAT TANPA MERUSAK TATA LETAK Z-INDEX SKALA
@@ -373,37 +343,7 @@ function ensureGeoJsonLayer() {
                     currentMountedLayers.set(feature._uid, layer);
                 }
             }
-        };
-
-        geojsonLayer = L.geoJSON(null, layerOptions).addTo(map);
-
-        // Override addData agar setiap fitur otomatis masuk ke pane & canvas renderer sesuai skalanya
-        geojsonLayer.addData = function (geojson) {
-            const features = Array.isArray(geojson)
-                ? geojson
-                : (geojson && geojson.type === 'FeatureCollection' ? geojson.features : (geojson ? [geojson] : []));
-            if (!features || features.length === 0) return this;
-
-            for (let i = 0; i < features.length; i++) {
-                const f = features[i];
-                if (!f || !f.geometry) continue;
-                const paneName = getScalePaneNameForFeature(f);
-                const opts = Object.assign({}, this.options, {
-                    pane: paneName,
-                    renderer: scalePaneRenderers[paneName]
-                });
-                const layer = L.GeoJSON.geometryToLayer(f, opts);
-                if (!layer) continue;
-                layer.feature = L.GeoJSON.asFeature(f);
-                layer.defaultOptions = layer.options;
-                this.resetStyle(layer);
-                if (opts.onEachFeature) {
-                    opts.onEachFeature(f, layer);
-                }
-                this.addLayer(layer);
-            }
-            return this;
-        };
+        }).addTo(map);
     }
     return geojsonLayer;
 }
@@ -689,13 +629,19 @@ window.removeSpecificFilter = function (type, val) {
         if (el) el.value = 'all';
     } else if (type === 'aoi') {
         clearAoiUploadFilter();
+        if (spatialBadge) spatialBadge.style.display = 'none';
+        handleSpatialFilterCleared('Filter batas AOI telah dihapus.');
+        return;
     } else if (type === 'spatial') {
         currentSpatialBounds = null;
         if (spatialBadge) spatialBadge.style.display = 'none';
+        if (customGeocoderInput) customGeocoderInput.value = '';
         if (geocoderMarker) {
             map.removeLayer(geocoderMarker);
             geocoderMarker = null;
         }
+        handleSpatialFilterCleared('Filter wilayah pencarian telah dihapus.');
+        return;
     } else if (type === 'job') {
         selectedJobFilter = null;
         document.querySelectorAll('.job-list-item.selected').forEach(el => el.classList.remove('selected'));
@@ -717,6 +663,11 @@ let activeRenderToken = 0;
 function renderFilteredMap(featuresData, isAnimating = false) {
     latestFilteredFeatures = featuresData;
     currentlySelectedLayer = null;
+
+    // Smart Auto-Symbology (jika user belum memilih mode warna manual: >1 skala -> Skala Peta, 1 skala -> Tahun/Metode)
+    if (!isAnimating && typeof applySmartDefaultSymbology === 'function') {
+        applySmartDefaultSymbology(featuresData);
+    }
 
     // Selaraskan pembagian kategori & palet warna tahun dengan data hasil filter saat ini
     calculateDynamicYearRanges(featuresData);
@@ -779,24 +730,37 @@ function renderFilteredMap(featuresData, isAnimating = false) {
         const toRemoveCount = currentMountedCount - toKeepCount;
 
         // KASUS A: PURE INCREMENTAL ADDITION (SUPERSET EXPANSION)
-        // Contoh: Dari 1:5.000 (645k) -> Semua Data (646k). Hanya tambah sisa 1.161 data!
+        // Hanya aman dipakai jika skala baru yang ditambahkan TIDAK lebih kecil (penyebut lebih besar) dari skala yang sudah terpasang,
+        // agar skala besar (1:5.000) selalu tetap di atas skala kecil (1:1.000.000) pada single Canvas Leaflet.
         if (toRemoveCount === 0 && toAdd.length > 0) {
-            toAdd.sort((a, b) => {
-                const scaleA = getNumericScale(a.properties[keySkala]) || 999999999;
-                const scaleB = getNumericScale(b.properties[keySkala]) || 999999999;
-                if (scaleB !== scaleA) return scaleB - scaleA;
-                const yrA = parseInt((getFeatureYear(a.properties).match(/\d{4}/) || [0])[0]);
-                const yrB = parseInt((getFeatureYear(b.properties).match(/\d{4}/) || [0])[0]);
-                return yrA - yrB;
+            let minMountedDenom = Infinity;
+            currentMountedLayers.forEach(l => {
+                const d = getNumericScale(l.feature?.properties?.[keySkala]) || 999999999;
+                if (d < minMountedDenom) minMountedDenom = d;
             });
+            let maxToAddDenom = 0;
+            for (let i = 0; i < toAdd.length; i++) {
+                const d = getNumericScale(toAdd[i].properties?.[keySkala]) || 999999999;
+                if (d > maxToAddDenom) maxToAddDenom = d;
+            }
+            if (maxToAddDenom <= minMountedDenom) {
+                toAdd.sort((a, b) => {
+                    const scaleA = getNumericScale(a.properties[keySkala]) || 999999999;
+                    const scaleB = getNumericScale(b.properties[keySkala]) || 999999999;
+                    if (scaleB !== scaleA) return scaleB - scaleA;
+                    const yrA = parseInt((getFeatureYear(a.properties).match(/\d{4}/) || [0])[0]);
+                    const yrB = parseInt((getFeatureYear(b.properties).match(/\d{4}/) || [0])[0]);
+                    return yrA - yrB;
+                });
 
-            if (toAdd.length <= 5000) {
-                geojsonLayer.addData(toAdd);
-                hideGisStreamLoader(`${featuresData.length.toLocaleString('id-ID')} grid data tersaji`);
-                return;
-            } else {
-                renderChunkedFeatures(toAdd, renderToken, featuresData.length, isAnimating);
-                return;
+                if (toAdd.length <= 5000) {
+                    geojsonLayer.addData(toAdd);
+                    hideGisStreamLoader(`${featuresData.length.toLocaleString('id-ID')} grid data tersaji`);
+                    return;
+                } else {
+                    renderChunkedFeatures(toAdd, renderToken, featuresData.length, isAnimating);
+                    return;
+                }
             }
         }
 
@@ -964,7 +928,8 @@ function updateJobList(featuresData) {
         }
 
         li.addEventListener('click', function () {
-            if (selectedJobFilter === item.key || selectedJobFilter === item.jobName) {
+            const isSelecting = !(selectedJobFilter === item.key || selectedJobFilter === item.jobName);
+            if (!isSelecting) {
                 selectedJobFilter = null;
                 this.classList.remove('active-job');
             } else {
@@ -973,6 +938,9 @@ function updateJobList(featuresData) {
                 this.classList.add('active-job');
             }
             updateFiltersCascade();
+            if (isSelecting && typeof zoomToFilteredDataExtent === 'function') {
+                setTimeout(() => { zoomToFilteredDataExtent(); }, 80);
+            }
         });
 
         jobContainer.appendChild(li);

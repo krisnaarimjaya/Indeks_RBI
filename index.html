@@ -227,93 +227,92 @@
         <div id="basemap-popover" class="floating-popover">
             <div class="popover-header">
                 <span>Peta Dasar (Basemap)</span>
-                <span style="font-size:9px; color:#64748b; font-weight:normal;">8 Pilihan Bebas Blokir</span>
+                <span style="font-size:9px; color:#64748b; font-weight:normal;">8 Pilihan</span>
             </div>
 
-            <div class="popover-section-label">Peta Dasar Nasional & Standar</div>
-            <label class="popover-item" title="Peta Dasar Rupabumi Indonesia - Server Resmi Badan Informasi Geospasial">
+            <div class="popover-section-label">Peta Dasar Nasional &amp; Standar</div>
+            <label class="popover-item" title="Peta dasar Rupabumi Indonesia dari layanan GeoServices BIG">
                 <input type="radio" name="basemap-select" value="big_rbi">
                 <span class="popover-item-label">
                     <span class="popover-item-title">
                         <span>Peta Dasar RBI (BIG)</span>
                         <span class="badge-popover-rec">Resmi BIG</span>
                     </span>
-                    <span class="popover-item-desc">Server resmi Badan Informasi Geospasial Indonesia</span>
+                    <span class="popover-item-desc">Peta dasar Rupabumi Indonesia dari GeoServices BIG</span>
                 </span>
             </label>
-            <label class="popover-item" title="Esri Light Gray Canvas - Bersih dan kontras tinggi">
+            <label class="popover-item" title="Peta dasar bernuansa abu-abu terang dengan label wilayah">
                 <input type="radio" name="basemap-select" value="gray" checked>
                 <span class="popover-item-label">
                     <span class="popover-item-title">
                         <span>Esri Light Gray</span>
                         <span class="badge-popover-official">Default</span>
                     </span>
-                    <span class="popover-item-desc">Minimalis & kontras terbaik untuk grid RBI</span>
+                    <span class="popover-item-desc">Peta dasar abu-abu terang dengan label wilayah</span>
                 </span>
             </label>
             <label class="popover-item"
-                title="Esri World Streets - Peta jalan raya komprehensif bebas blokir tanpa API key">
+                title="Peta jaringan jalan, permukiman, dan toponimi">
                 <input type="radio" name="basemap-select" value="streets">
                 <span class="popover-item-label">
                     <span class="popover-item-title">
                         <span>Peta Jalan (Esri Streets)</span>
-                        <span class="badge-popover-rec">Bebas Blokir</span>
                     </span>
-                    <span class="popover-item-desc">Peta jalan & toponimi lengkap (pengganti OSM)</span>
+                    <span class="popover-item-desc">Peta jaringan jalan, permukiman, dan toponimi</span>
                 </span>
             </label>
 
-            <div class="popover-section-label">Citra Satelit & Relief</div>
+            <div class="popover-section-label">Citra Satelit &amp; Relief</div>
             <label class="popover-item"
-                title="Esri World Imagery Hybrid - Citra Satelit resolusi tinggi dilengkapi batas dan label tempat">
+                title="Citra satelit dengan lapisan batas wilayah dan nama tempat">
                 <input type="radio" name="basemap-select" value="sat">
                 <span class="popover-item-label">
                     <span class="popover-item-title">
                         <span>Citra Satelit + Label</span>
                         <span class="badge-popover-official">Hybrid</span>
                     </span>
-                    <span class="popover-item-desc">Foto udara resolusi tinggi dengan batas & toponimi</span>
+                    <span class="popover-item-desc">Citra satelit dengan batas wilayah dan nama tempat</span>
                 </span>
             </label>
-            <label class="popover-item" title="Esri World Imagery Pure - Citra Satelit alami tanpa teks label">
+            <label class="popover-item" title="Citra satelit tanpa lapisan batas dan label teks">
                 <input type="radio" name="basemap-select" value="sat_pure">
                 <span class="popover-item-label">
                     <span class="popover-item-title">
                         <span>Citra Satelit Alami</span>
                     </span>
-                    <span class="popover-item-desc">Foto udara alami murni tanpa teks overlay</span>
+                    <span class="popover-item-desc">Citra satelit tanpa lapisan batas dan label teks</span>
                 </span>
             </label>
             <label class="popover-item"
-                title="Esri World Topo Map - Menampilkan kontur elevasi pegunungan dan bentang alam">
+                title="Peta topografi dengan kontur elevasi dan relief permukaan">
                 <input type="radio" name="basemap-select" value="topo">
                 <span class="popover-item-label">
                     <span class="popover-item-title">
-                        <span>Peta Topografi & Kontur</span>
+                        <span>Peta Topografi &amp; Kontur</span>
                     </span>
-                    <span class="popover-item-desc">Kontur elevasi & bentang alam fisiografis</span>
+                    <span class="popover-item-desc">Peta topografi dengan kontur elevasi dan relief</span>
                 </span>
             </label>
 
-            <div class="popover-section-label">Tematik & Kartografi</div>
+            <div class="popover-section-label">Tematik &amp; Kartografi</div>
             <label class="popover-item"
-                title="Esri Dark Gray - Mode gelap resmi tanpa API key untuk visualisasi kontras tinggi">
+                title="Peta dasar bernuansa abu-abu gelap dengan label wilayah">
                 <input type="radio" name="basemap-select" value="dark">
                 <span class="popover-item-label">
                     <span class="popover-item-title">
                         <span>Mode Gelap (Dark Gray)</span>
                         <span class="badge-popover-official">Dark</span>
                     </span>
-                    <span class="popover-item-desc">Mode gelap resmi Esri tanpa perlu API key</span>
+                    <span class="popover-item-desc">Peta dasar abu-abu gelap dengan label wilayah</span>
                 </span>
             </label>
-            <label class="popover-item" title="National Geographic World Map - Kartografi klasik fisik & politik">
+            <label class="popover-item" title="Peta referensi kartografi fisik dan politik National Geographic">
                 <input type="radio" name="basemap-select" value="natgeo">
                 <span class="popover-item-label">
                     <span class="popover-item-title">
                         <span>National Geographic</span>
                     </span>
-                    <span class="popover-item-desc">Gaya kartografi fisik & politik klasik NatGeo</span>
+                    <span class="popover-item-desc">Peta referensi kartografi fisik dan politik NatGeo</span>
                 </span>
             </label>
         </div>
@@ -436,8 +435,8 @@
                         <polyline points="17 8 12 3 7 8"></polyline>
                         <line x1="12" y1="3" x2="12" y2="15"></line>
                     </svg>
-                    <span>Upload AOI</span>
-                    <span class="filter-tab-badge" id="aoi-tab-active-badge" style="display: none;">AOI</span>
+                    <span>AOI &amp; Wilayah</span>
+                    <span class="filter-tab-badge" id="aoi-tab-active-badge" style="display: none;">Aktif</span>
                 </button>
             </div>
 
@@ -667,13 +666,13 @@
                     </button>
                 </div>
 
-                <div id="spatial-badge" class="spatial-filter-badge" style="margin-top: 10px;">
+                <div id="spatial-badge" class="spatial-filter-badge" style="margin-top: 10px; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 10px;">
                     <div style="display: flex; align-items: center; gap: 6px; overflow: hidden; min-width: 0;">
-                        <span style="font-size: 13px;">📍</span>
+                        <span style="font-size: 13px; flex-shrink: 0;">📍</span>
                         <span id="spatial-badge-text"
-                            style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Filter wilayah aktif</span>
+                            style="font-weight: 700; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Filter wilayah aktif</span>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 5px; justify-content: space-between;">
                         <button id="btn-view-spatial-summary" class="badge-btn-summary"
                             title="Lihat Ringkasan Ketersediaan Data Spasial">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"

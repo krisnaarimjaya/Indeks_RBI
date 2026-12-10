@@ -13,61 +13,74 @@ const basemapBigRbi = L.tileLayer('https://geoservices.big.go.id/rbi/rest/servic
     maxZoom: 20
 });
 
-// 2. Esri Light Gray Canvas (Default - Bersih & Kontras Tinggi untuk Grid RBI)
+// 2. Esri Light Gray Canvas
 const grayBaseLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri, USGS, Garmin',
     maxNativeZoom: 16,
-    maxZoom: 19
+    maxZoom: 19,
+    zIndex: 1
 });
 const grayRefLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri',
     maxNativeZoom: 16,
-    maxZoom: 19
+    maxZoom: 19,
+    zIndex: 5
 });
 const basemapGray = L.layerGroup([grayBaseLayer, grayRefLayer]);
 
-// 3. Esri World Street Map (Peta Jalan Resmi Esri - Bebas Blokir & Tanpa API Key, Pengganti OSM/Carto)
+// 3. Esri World Street Map
 const basemapEsriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri, HERE, Garmin',
     maxNativeZoom: 19,
-    maxZoom: 19
+    maxZoom: 19,
+    zIndex: 1
 });
 const basemapOsm = basemapEsriStreet; // Alias backward-compatibility aman
 
-// 4. Esri Satelit Hybrid (Citra Satelit Resolusi Tinggi + Batas & Toponimi Tempat)
+// 4. Esri Satelit Hybrid (Citra Satelit + Batas & Label Wilayah)
 const satTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri World Imagery',
     maxNativeZoom: 18,
-    maxZoom: 19
+    maxZoom: 19,
+    zIndex: 1
 });
 const satLabelLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri Boundaries & Places',
     maxNativeZoom: 18,
-    maxZoom: 19
+    maxZoom: 19,
+    zIndex: 5
 });
 const basemapEsriSatHybrid = L.layerGroup([satTileLayer, satLabelLayer]);
 
-// 5. Esri Satelit Murni (Citra Satelit Alami Tanpa Teks)
-const basemapEsriSatPure = satTileLayer;
+// 5. Esri Satelit Murni (Citra Satelit Tanpa Label)
+const basemapEsriSatPure = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '&copy; Esri World Imagery',
+    maxNativeZoom: 18,
+    maxZoom: 19,
+    zIndex: 1
+});
 const basemapEsriSat = basemapEsriSatHybrid; // Alias backward-compatibility
 
-// 6. Esri World Topographic (Peta Kontur & Relief Bumi)
+// 6. Esri World Topographic
 const basemapEsriTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri, USGS',
     maxNativeZoom: 19,
-    maxZoom: 19
+    maxZoom: 19,
+    zIndex: 1
 });
 
-// 7. Esri Dark Gray Canvas (Mode Gelap Resmi Esri - Bebas Blokir & Tanpa API Key)
+// 7. Esri Dark Gray Canvas
 const darkBaseLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri, DeLorme, HERE',
     maxNativeZoom: 16,
-    maxZoom: 19
+    maxZoom: 19,
+    zIndex: 1
 });
 const darkRefLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri',
     maxNativeZoom: 16,
-    maxZoom: 19
+    maxZoom: 19,
+    zIndex: 5
 });
 const basemapEsriDark = L.layerGroup([darkBaseLayer, darkRefLayer]);
 const basemapCartoDark = basemapEsriDark; // Alias backward-compatibility
@@ -116,11 +129,12 @@ function setBasemapLayer(val) {
     else activeBasemapLayer = basemapGray;
 
     activeBasemapLayer.addTo(map);
-    if (typeof activeBasemapLayer.bringToBack === 'function') {
-        activeBasemapLayer.bringToBack();
+    if (typeof activeBasemapLayer.setZIndex === 'function') {
+        activeBasemapLayer.setZIndex(1);
     } else if (activeBasemapLayer.eachLayer) {
+        let z = 1;
         activeBasemapLayer.eachLayer(l => {
-            if (typeof l.bringToBack === 'function') l.bringToBack();
+            if (typeof l.setZIndex === 'function') l.setZIndex(z++);
         });
     }
 }

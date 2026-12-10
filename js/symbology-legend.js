@@ -181,7 +181,101 @@ const DG_JENIS_COLORS = {
     'XORI': { fill: '#6d4c41', color: '#4e342e' }  // Brown
 };
 
+let isManualSymbologyMode = false;
+const hiddenLegendClasses = new Set();
+
+function getFeatureLegendClassKey(feature) {
+    const mode = selectModeWarna ? selectModeWarna.value : 'skala';
+    const props = (feature && feature.properties) ? feature.properties : {};
+    if (mode === 'skala') {
+        const scNum = getNumericScale(props[keySkala] || props.skala_peta || props.skala || '');
+        return scNum > 0 ? `skala:${scNum}` : null;
+    }
+    if (mode === 'tahun') {
+        const yrStr = (typeof getFeatureYear === 'function')
+            ? getFeatureYear(props)
+            : (props[keyThnBuat] || props.thn_buat || props.tahun || '').toString();
+        const matchYr = yrStr.match(/\d{4}/g);
+        const tahun = matchYr ? Math.max(...matchYr.map(Number)) : parseInt(yrStr);
+        if (!isNaN(tahun) && currentYearBreakdownRanges && currentYearBreakdownRanges.categories) {
+            for (let j = 0; j < currentYearBreakdownRanges.categories.length; j++) {
+                const c = currentYearBreakdownRanges.categories[j];
+                if (c.matchFn && c.matchFn(tahun)) return `tahun:${c.id}`;
+            }
+        }
+        return null;
+    }
+    if (mode === 'metode') {
+        const met = (props[keyMetode] ?? '').toString().trim();
+        return (!met || met === '-' || met === 'null' || met === 'undefined') ? 'metode:__unknown__' : `metode:${met}`;
+    }
+    if (mode === 'mutakhir') {
+        return `mutakhir:${isDataMutakhir(feature) ? 'true' : 'false'}`;
+    }
+    return null;
+}
+
+function isFeatureHiddenByLegend(feature) {
+    if (hiddenLegendClasses.size === 0) return false;
+    const key = getFeatureLegendClassKey(feature);
+    return key ? hiddenLegendClasses.has(key) : false;
+}
+
+window.toggleLegendClassVisibility = function (classKey, event) {
+    if (event) event.stopPropagation();
+    if (hiddenLegendClasses.has(classKey)) {
+        hiddenLegendClasses.delete(classKey);
+    } else {
+        hiddenLegendClasses.add(classKey);
+    }
+    updateLayerSymbology();
+    updateLegend();
+};
+
+window.showAllLegendClasses = function (event) {
+    if (event) event.stopPropagation();
+    hiddenLegendClasses.clear();
+    updateLayerSymbology();
+    updateLegend();
+};
+
+// SMART AUTO-SYMBOLOGY: Pilih mode pewarnaan paling informatif sesuai hasil filter (kecuali user sudah pilih manual)
+function applySmartDefaultSymbology(featuresData) {
+    if (isManualSymbologyMode || currentDashboardTheme === 'dg' || !selectModeWarna) return;
+    if (!featuresData || featuresData.length === 0) return;
+
+    const scales = new Set();
+    const years = new Set();
+    const methods = new Set();
+    for (let i = 0; i < featuresData.length; i++) {
+        const p = featuresData[i].properties || {};
+        const sc = getNumericScale(p[keySkala]);
+        if (sc > 0) scales.add(sc);
+        const yr = (typeof getFeatureYear === 'function') ? getFeatureYear(p) : (p[keyThnBuat] || '').toString();
+        if (yr) years.add(yr);
+        const met = (p[keyMetode] || '').toString().trim();
+        if (met && met !== '-') methods.add(met);
+        if (scales.size > 1) break;
+    }
+
+    let targetMode = 'skala';
+    if (scales.size === 1) {
+        if (years.size > 1) targetMode = 'tahun';
+        else if (methods.size > 1) targetMode = 'metode';
+        else targetMode = 'skala';
+    }
+
+    if (selectModeWarna.value !== targetMode) {
+        hiddenLegendClasses.clear();
+        selectModeWarna.value = targetMode;
+        if (legendModeWarnaSelect) legendModeWarnaSelect.value = targetMode;
+    }
+}
+
 function getFeatureStyle(feature) {
+    if (isFeatureHiddenByLegend(feature)) {
+        return { color: 'transparent', weight: 0, opacity: 0, fillColor: 'transparent', fillOpacity: 0 };
+    }
     const mode = selectModeWarna.value;
     const props = feature.properties;
     let fillColor = '#3388ff', color = '#1976d2', weight = 1, fillOpacity = currentPolygonOpacity;
@@ -263,7 +357,7 @@ function getFeatureStyle(feature) {
             else { fillColor = '#d32f2f'; color = '#b71c1c'; }
         }
     }
-    return { color: color, weight: weight, fillColor: fillColor, fillOpacity: fillOpacity };
+    return { color: color, weight: weight, opacity: 1, fillColor: fillColor, fillOpacity: fillOpacity };
 }
 
 function updateLayerSymbology() {
@@ -309,7 +403,10 @@ function buildYearLegendHtml(featuresList, yrRanges) {
     ranges.categories.forEach(c => {
         const count = catCounts[c.id] || 0;
         if (count > 0 || ranges.categories.length <= 5) {
-            outHtml += `<div class="legend-item legend-item-clickable" data-year-range="${c.id}" onclick="zoomToYearRangeExtent('${c.id}', '${c.label}')" title="Klik untuk zoom ke cakupan ${c.label} (${count.toLocaleString('id-ID')} lembar peta)"><div class="legend-color" style="background:${c.fill}; border: 1.5px solid ${c.color};"></div><span>${c.label}</span></div>`;
+            const clsKey = `tahun:${c.id}`;
+            const isHid = hiddenLegendClasses.has(clsKey);
+            const eyeIcon = isHid ? '🚫' : '👁';
+            outHtml += `<div class="legend-item legend-item-clickable ${isHid ? 'legend-hidden' : ''}" data-year-range="${c.id}" onclick="zoomToYearRangeExtent('${c.id}', '${c.label}')" title="Klik untuk zoom ke cakupan ${c.label} (${count.toLocaleString('id-ID')} lembar)"><div class="legend-color" style="background:${c.fill}; border: 1.5px solid ${c.color};"></div><span>${c.label}</span><span class="legend-item-count">${count.toLocaleString('id-ID')}</span><button type="button" class="legend-eye-btn" onclick="toggleLegendClassVisibility('${clsKey}', event)" title="${isHid ? 'Tampilkan kembali kelas ini' : 'Sembunyikan sementara kelas ini'}">${eyeIcon}</button></div>`;
         }
     });
 
@@ -325,8 +422,13 @@ function updateLegend() {
         legendModeWarnaSelect.value = mode;
     }
 
-    mapLegend.style.display = 'block';
-    if (btnToggleLegend) btnToggleLegend.classList.add('active');
+    if (typeof isLegendManuallyClosed === 'undefined' || !isLegendManuallyClosed) {
+        mapLegend.style.display = 'block';
+    }
+    if (btnToggleLegend) {
+        const isVisibleOpen = (mapLegend.style.display !== 'none' && !mapLegend.classList.contains('collapsed'));
+        btnToggleLegend.classList.toggle('active', isVisibleOpen);
+    }
     const iconCollapse = document.getElementById('icon-collapse-legend');
     if (iconCollapse && !mapLegend.classList.contains('collapsed')) {
         iconCollapse.innerHTML = '<polyline points="6 9 12 15 18 9"></polyline>';
@@ -436,7 +538,10 @@ function updateLegend() {
                 displayScales.forEach(scNum => {
                     const cfg = getRbiScaleColorConfig(scNum);
                     const cnt = scCounts.get(scNum) || 0;
-                    html += `<div class="legend-item legend-item-clickable" data-scale="${scNum}" onclick="zoomToScaleExtent('${scNum}')" title="Klik untuk zoom ke cakupan skala ${cfg.label} (${cnt.toLocaleString('id-ID')} lembar)"><div class="legend-color" style="background:${cfg.fill}; border: 1.5px solid ${cfg.color};"></div><span>${cfg.label}</span><span class="legend-item-count">${cnt.toLocaleString('id-ID')}</span></div>`;
+                    const clsKey = `skala:${scNum}`;
+                    const isHid = hiddenLegendClasses.has(clsKey);
+                    const eyeIcon = isHid ? '🚫' : '👁';
+                    html += `<div class="legend-item legend-item-clickable ${isHid ? 'legend-hidden' : ''}" data-scale="${scNum}" onclick="zoomToScaleExtent('${scNum}')" title="Klik untuk zoom ke cakupan skala ${cfg.label} (${cnt.toLocaleString('id-ID')} lembar)"><div class="legend-color" style="background:${cfg.fill}; border: 1.5px solid ${cfg.color};"></div><span>${cfg.label}</span><span class="legend-item-count">${cnt.toLocaleString('id-ID')}</span><button type="button" class="legend-eye-btn" onclick="toggleLegendClassVisibility('${clsKey}', event)" title="${isHid ? 'Tampilkan kembali skala ini' : 'Sembunyikan sementara skala ini'}">${eyeIcon}</button></div>`;
                 });
             }
         } else if (mode === 'tahun') {
@@ -446,45 +551,76 @@ function updateLegend() {
             const yrRanges = calculateDynamicYearRanges(feats);
             html += buildYearLegendHtml(feats, yrRanges);
         } else if (mode === 'metode') {
-            const activeMethods = [...new Set(latestFilteredFeatures.map(f => (f.properties[keyMetode] ?? '').toString().trim()))]
-                .filter(m => m !== '' && m !== 'null' && m !== 'undefined' && m !== '-');
-            activeMethods.sort((a, b) => a.localeCompare(b));
-
-            const hasUnknown = latestFilteredFeatures.some(f => {
+            const metCounts = new Map();
+            let unknownCount = 0;
+            latestFilteredFeatures.forEach(f => {
                 const m = (f.properties[keyMetode] ?? '').toString().trim();
-                return !m || m === '-' || m === 'null' || m === 'undefined';
+                if (!m || m === '-' || m === 'null' || m === 'undefined') {
+                    unknownCount++;
+                } else {
+                    metCounts.set(m, (metCounts.get(m) || 0) + 1);
+                }
             });
+            const activeMethods = Array.from(metCounts.keys()).sort((a, b) => a.localeCompare(b));
 
-            if (activeMethods.length === 0 && !hasUnknown) {
+            if (activeMethods.length === 0 && unknownCount === 0) {
                 html = `<div style="font-size:11.5px; color:#64748b; padding:6px 4px; font-style:italic;">Tidak ada data metode pada hasil filter saat ini.</div>`;
             } else {
                 activeMethods.forEach(metName => {
                     const cfg = getRbiMethodColor(metName);
+                    const cnt = metCounts.get(metName) || 0;
                     const safeName = metName.replace(/"/g, '&quot;');
                     const safeArg = metName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-                    html += `<div class="legend-item legend-item-clickable" data-metode="${safeName}" onclick="zoomToMetodeExtent('${safeArg}', '${safeArg}')" title="Klik untuk zoom ke cakupan metode ${safeName}">
+                    const clsKey = `metode:${metName}`;
+                    const safeKey = clsKey.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                    const isHid = hiddenLegendClasses.has(clsKey);
+                    const eyeIcon = isHid ? '🚫' : '👁';
+                    html += `<div class="legend-item legend-item-clickable ${isHid ? 'legend-hidden' : ''}" data-metode="${safeName}" onclick="zoomToMetodeExtent('${safeArg}', '${safeArg}')" title="Klik untuk zoom ke cakupan metode ${safeName} (${cnt.toLocaleString('id-ID')} lembar)">
                         <div class="legend-color" style="background:${cfg.fill}; border: 1.5px solid ${cfg.color};"></div>
                         <span>${metName}</span>
+                        <span class="legend-item-count">${cnt.toLocaleString('id-ID')}</span>
+                        <button type="button" class="legend-eye-btn" onclick="toggleLegendClassVisibility('${safeKey}', event)" title="${isHid ? 'Tampilkan kembali metode ini' : 'Sembunyikan sementara metode ini'}">${eyeIcon}</button>
                     </div>`;
                 });
-                if (hasUnknown) {
-                    html += `<div class="legend-item legend-item-clickable" data-metode="Belum Terdata" onclick="zoomToMetodeExtent('', 'Belum Terdata')" title="Klik untuk zoom ke cakupan metode Belum Terdata">
+                if (unknownCount > 0) {
+                    const clsKey = 'metode:__unknown__';
+                    const isHid = hiddenLegendClasses.has(clsKey);
+                    const eyeIcon = isHid ? '🚫' : '👁';
+                    html += `<div class="legend-item legend-item-clickable ${isHid ? 'legend-hidden' : ''}" data-metode="Belum Terdata" onclick="zoomToMetodeExtent('', 'Belum Terdata')" title="Klik untuk zoom ke cakupan metode Belum Terdata (${unknownCount.toLocaleString('id-ID')} lembar)">
                         <div class="legend-color" style="background:#78909c; border: 1.5px solid #455a64;"></div>
                         <span>Belum Terdata</span>
+                        <span class="legend-item-count">${unknownCount.toLocaleString('id-ID')}</span>
+                        <button type="button" class="legend-eye-btn" onclick="toggleLegendClassVisibility('${clsKey}', event)" title="${isHid ? 'Tampilkan kembali' : 'Sembunyikan sementara'}">${eyeIcon}</button>
                     </div>`;
                 }
             }
         } else if (mode === 'mutakhir') {
-            const hasMutakhir = latestFilteredFeatures.some(f => isDataMutakhir(f));
-            const hasTidakMutakhir = latestFilteredFeatures.some(f => !isDataMutakhir(f));
-            if (hasMutakhir) {
-                html += `<div class="legend-item legend-item-clickable" data-mutakhir="true" onclick="zoomToMutakhirExtent(true)" title="Klik untuk zoom ke cakupan Termutakhir (&lt; 5 thn)"><div class="legend-color" style="background:#2e7d32;"></div><span>Termutakhir (&lt; 5 thn)</span></div>`;
+            let mutCount = 0, nonMutCount = 0;
+            latestFilteredFeatures.forEach(f => {
+                if (isDataMutakhir(f)) mutCount++;
+                else nonMutCount++;
+            });
+            if (mutCount > 0) {
+                const isHid = hiddenLegendClasses.has('mutakhir:true');
+                const eyeIcon = isHid ? '🚫' : '👁';
+                html += `<div class="legend-item legend-item-clickable ${isHid ? 'legend-hidden' : ''}" data-mutakhir="true" onclick="zoomToMutakhirExtent(true)" title="Klik untuk zoom ke cakupan Termutakhir (${mutCount.toLocaleString('id-ID')} lembar)"><div class="legend-color" style="background:#2e7d32;"></div><span>Termutakhir (&lt; 5 thn)</span><span class="legend-item-count">${mutCount.toLocaleString('id-ID')}</span><button type="button" class="legend-eye-btn" onclick="toggleLegendClassVisibility('mutakhir:true', event)" title="${isHid ? 'Tampilkan kembali' : 'Sembunyikan sementara'}">${eyeIcon}</button></div>`;
             }
-            if (hasTidakMutakhir) {
-                html += `<div class="legend-item legend-item-clickable" data-mutakhir="false" onclick="zoomToMutakhirExtent(false)" title="Klik untuk zoom ke cakupan Tidak Mutakhir (&ge; 5 thn)"><div class="legend-color" style="background:#d32f2f;"></div><span>Tidak Mutakhir (&ge; 5 thn)</span></div>`;
+            if (nonMutCount > 0) {
+                const isHid = hiddenLegendClasses.has('mutakhir:false');
+                const eyeIcon = isHid ? '🚫' : '👁';
+                html += `<div class="legend-item legend-item-clickable ${isHid ? 'legend-hidden' : ''}" data-mutakhir="false" onclick="zoomToMutakhirExtent(false)" title="Klik untuk zoom ke cakupan Tidak Mutakhir (${nonMutCount.toLocaleString('id-ID')} lembar)"><div class="legend-color" style="background:#d32f2f;"></div><span>Tidak Mutakhir (&ge; 5 thn)</span><span class="legend-item-count">${nonMutCount.toLocaleString('id-ID')}</span><button type="button" class="legend-eye-btn" onclick="toggleLegendClassVisibility('mutakhir:false', event)" title="${isHid ? 'Tampilkan kembali' : 'Sembunyikan sementara'}">${eyeIcon}</button></div>`;
             }
         }
     }
+
+    // Kaki ringkasan total lembar + tombol Tampilkan Semua bila ada kelas yang disembunyikan
+    if (isDataLoadedAndActive && latestFilteredFeatures && latestFilteredFeatures.length > 0) {
+        const showAllBtn = hiddenLegendClasses.size > 0
+            ? `<button type="button" class="legend-show-all-btn" onclick="showAllLegendClasses(event)">Tampilkan Semua</button>`
+            : '';
+        html += `<div class="legend-total-footer"><span>Total tampil: ${latestFilteredFeatures.length.toLocaleString('id-ID')} NLP</span>${showAllBtn}</div>`;
+    }
+
     legendContent.innerHTML = html;
 }
 

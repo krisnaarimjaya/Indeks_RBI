@@ -90,7 +90,10 @@ if (sliderPolygonOpacity) {
     });
 }
 
+let isLegendManuallyClosed = false;
+
 function openMapLegend() {
+    isLegendManuallyClosed = false;
     if (mapLegend) {
         mapLegend.style.display = 'block';
         mapLegend.classList.remove('collapsed');
@@ -142,6 +145,7 @@ const btnToggleLegend = document.getElementById('btn-toggle-legend');
 if (btnCloseLegend) {
     btnCloseLegend.addEventListener('click', function (e) {
         e.stopPropagation();
+        isLegendManuallyClosed = true;
         mapLegend.style.display = 'none';
         if (btnToggleLegend) btnToggleLegend.classList.remove('active');
     });
