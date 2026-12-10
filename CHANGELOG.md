@@ -6,6 +6,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ## [Unreleased]
 
+<!-- Catat fitur baru, perbaikan bug, atau perubahan untuk versi berikutnya di sini -->
+
+## [2.0.1] - 2026-12-10
+
 ### Added
 - **Hierarki Rendering Per-Skala (Leaflet Panes):** Setiap tingkat skala peta (`1:1.000` s.d. `1:1.000.000`) kini menggunakan *Leaflet Pane* dan *Canvas Renderer* terpisah sehingga skala lebih besar selalu tampil dan menerima klik/hover di atas skala lebih kecil.
 - **Kontrol Sembunyi/Tampil Timeline:** Menambahkan tombol `×` pada *Timeline Slider* serta ikon jam (`⏱`) di toolbar kanan atas untuk membuka/menyembunyikan jalur waktu kapan saja.
