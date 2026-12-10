@@ -286,6 +286,219 @@ function setGeocoderMarker(lat, lon, titleText) {
     `).openPopup();
 }
 
+// ============================================================
+// INDEKS & POLIGON BATAS ADMINISTRASI RESMI BIG (CHUNK PER PROVINSI)
+// ============================================================
+let adminIndexItems = null;
+let adminIndexLoadingPromise = null;
+const adminChunkRamCache = new Map();
+
+async function ensureAdminIndexLoaded() {
+    if (adminIndexItems) return adminIndexItems;
+    if (adminIndexLoadingPromise) return adminIndexLoadingPromise;
+
+    adminIndexLoadingPromise = (async () => {
+        try {
+            const resp = await fetch('assets/admin/admin-index.json');
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            if (data && Array.isArray(data.items)) {
+                adminIndexItems = data.items;
+                return adminIndexItems;
+            }
+        } catch (e) {
+            console.warn('Indeks batas administrasi lokal tidak tersedia:', e);
+        } finally {
+            adminIndexLoadingPromise = null;
+        }
+        return [];
+    })();
+    return adminIndexLoadingPromise;
+}
+
+function searchLocalAdminIndex(query, max = 6) {
+    if (!adminIndexItems || adminIndexItems.length === 0) return [];
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) return [];
+
+    // Format item: [code, name, parent, level ('reg'|'prov'|'kab'|'kec'), provCode, [minX, minY, maxX, maxY]]
+    const levelWeight = { reg: 35, prov: 30, kab: 20, kec: 10 };
+    const scored = [];
+
+    for (let i = 0; i < adminIndexItems.length; i++) {
+        const it = adminIndexItems[i];
+        const nameLower = (it[1] || '').toLowerCase();
+        const parentLower = (it[2] || '').toLowerCase();
+        let score = 0;
+
+        if (nameLower === q) score = 200;
+        else if (nameLower.startsWith(q)) score = 140;
+        else if (nameLower.includes(' ' + q)) score = 110;
+        else if (nameLower.includes(q)) score = 80;
+        else if ((nameLower + ' ' + parentLower).includes(q)) score = 40;
+
+        if (score > 0) {
+            score += (levelWeight[it[3]] || 0);
+            scored.push({
+                score,
+                code: it[0],
+                name: it[1],
+                parent: it[2],
+                level: it[3],
+                provCode: it[4],
+                bbox: it[5]
+            });
+        }
+    }
+
+    scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+    return scored.slice(0, max);
+}
+
+async function loadAdminGeometryChunk(level, provCode) {
+    const cacheKey = level === 'reg'
+        ? 'admin_reg_2026_v1'
+        : (level === 'prov' ? 'admin_prov_2026_v2' : `admin_${level}_${provCode}_2026`);
+    if (adminChunkRamCache.has(cacheKey)) {
+        return adminChunkRamCache.get(cacheKey);
+    }
+
+    // Cek IndexedDB lokal terlebih dahulu
+    if (typeof getLocalAdminGeomCache === 'function') {
+        try {
+            const cached = await getLocalAdminGeomCache(cacheKey);
+            if (cached && cached.features) {
+                adminChunkRamCache.set(cacheKey, cached);
+                return cached;
+            }
+        } catch (e) { }
+    }
+
+    const url = level === 'reg'
+        ? 'assets/admin/region.geojson'
+        : (level === 'prov'
+            ? 'assets/admin/provinsi.geojson'
+            : (level === 'kab' ? `assets/admin/kabkota/${provCode}.geojson` : `assets/admin/kecamatan/${provCode}.geojson`));
+
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`Gagal memuat batas wilayah (${resp.status})`);
+    const geojson = await resp.json();
+    adminChunkRamCache.set(cacheKey, geojson);
+
+    if (typeof saveLocalAdminGeomCache === 'function') {
+        saveLocalAdminGeomCache(cacheKey, geojson).catch(() => { });
+    }
+    return geojson;
+}
+
+async function applyAdminBoundarySelection(adminItem) {
+    dismissInitialMapHint();
+    geocoderPopover.classList.remove('show');
+    if (btnToggleSearch) btnToggleSearch.classList.remove('active');
+
+    const levelLabel = adminItem.level === 'reg'
+        ? 'Region'
+        : (adminItem.level === 'prov' ? 'Provinsi' : (adminItem.level === 'kab' ? 'Kab/Kota' : 'Kecamatan'));
+    const displayName = (adminItem.level === 'reg' || adminItem.level === 'prov')
+        ? `${levelLabel} ${adminItem.name}`
+        : `${levelLabel} ${adminItem.name}, ${adminItem.parent}`;
+
+    showToast(`Memuat batas poligon ${displayName}...`);
+
+    try {
+        const chunk = await loadAdminGeometryChunk(adminItem.level, adminItem.provCode);
+        const targetFeature = (chunk.features || []).find(f => f.properties && f.properties.code === adminItem.code);
+        if (!targetFeature || !targetFeature.geometry) {
+            // Fallback ke BBOX jika fitur tidak ditemukan
+            const [minX, minY, maxX, maxY] = adminItem.bbox;
+            const lat = (minY + maxY) / 2;
+            const lon = (minX + maxX) / 2;
+            applyGeocodedLocation(lat, lon, L.latLngBounds([[minY, minX], [maxY, maxX]]), displayName);
+            return;
+        }
+
+        // Bersihkan filter spasial lama
+        clearAoiUploadFilter();
+        currentSpatialBounds = null;
+        if (geocoderMarker) {
+            map.removeLayer(geocoderMarker);
+            geocoderMarker = null;
+        }
+
+        // Terapkan poligon batas administrasi resmi BIG sebagai AOI presisi
+        currentAoiPolygon = targetFeature;
+        const [minX, minY, maxX, maxY] = adminItem.bbox;
+        currentAoiBbox = [minX, minY, maxX, maxY];
+        currentAoiBboxPolygon = (typeof turf !== 'undefined') ? turf.bboxPolygon(currentAoiBbox) : null;
+        currentAoiRings = (typeof extractPolygonRings === 'function') ? extractPolygonRings(targetFeature) : [];
+
+        const leafletBounds = L.latLngBounds([[minY, minX], [maxY, maxX]]);
+        aoiGeoJsonLayer = L.geoJSON(targetFeature, {
+            style: {
+                color: '#0f766e',
+                weight: 2.5,
+                dashArray: '6, 4',
+                fillColor: '#14b8a6',
+                fillOpacity: 0.08
+            },
+            interactive: false
+        }).addTo(map);
+
+        map.fitBounds(leafletBounds, { padding: [30, 30], maxZoom: 14 });
+
+        spatialBadgeText.innerText = `${levelLabel}: ${adminItem.name}`;
+        spatialBadge.style.display = 'flex';
+        if (typeof syncAoiTabBadge === 'function') syncAoiTabBadge();
+        if (typeof switchFilterPanelTab === 'function') switchFilterPanelTab('aoi');
+
+        // Reset filter skala sebelumnya agar eksplorasi wilayah baru menampilkan seluruh skala yg tersedia secara konsisten
+        selectedScales = [];
+        isAllScalesSelected = false;
+        if (typeof scaleCheckboxContainer !== 'undefined' && scaleCheckboxContainer) {
+            scaleCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                cb.checked = false;
+                cb.closest('.ux-checkbox-item')?.classList.remove('checked');
+            });
+        }
+        if (typeof updateScaleDropdownLabel === 'function') updateScaleDropdownLabel();
+        selectedJobFilter = null;
+        activeTimelineYear = null;
+        if (typeof stopTimelineAnimation === 'function') stopTimelineAnimation();
+
+        // Tampilkan indikator loading progresif & beri jeda 1 frame agar UI tidak terasa membeku (freeze) pada Region besar
+        if (typeof showGisStreamLoader === 'function') {
+            showGisStreamLoader(`Menganalisis wilayah ${adminItem.name}...`, 25);
+        }
+        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 25)));
+
+        await ensureDataLoadedForSpatialQuery();
+        isDataLoadedAndActive = true;
+
+        // Jalankan ringkasan analisis terlebih dahulu (langsung tampilkan spinner di modal) lalu render peta
+        await showSpatialAvailabilitySummary({
+            type: 'aoi',
+            name: `${displayName} (Batas Resmi BIG)`,
+            polygon: targetFeature,
+            bounds: leafletBounds
+        });
+
+        updateFiltersCascade();
+        if (typeof hideGisStreamLoader === 'function') {
+            hideGisStreamLoader(`Analisis ${adminItem.name} selesai`);
+        }
+    } catch (err) {
+        if (typeof hideGisStreamLoader === 'function') {
+            hideGisStreamLoader('Gagal memuat batas wilayah', true);
+        }
+        console.warn('Gagal memuat poligon batas administrasi, beralih ke BBOX:', err);
+        const [minX, minY, maxX, maxY] = adminItem.bbox;
+        applyGeocodedLocation((minY + maxY) / 2, (minX + maxX) / 2, L.latLngBounds([[minY, minX], [maxY, maxX]]), displayName);
+    }
+}
+
+// Mulai muat indeks wilayah secara ringan di latar belakang
+ensureAdminIndexLoaded();
+
 async function applyGeocodedLocation(lat, lon, bbox, displayName) {
     dismissInitialMapHint();
     clearAoiUploadFilter();
@@ -297,6 +510,8 @@ async function applyGeocodedLocation(lat, lon, bbox, displayName) {
     setGeocoderMarker(lat, lon, displayName);
     spatialBadgeText.innerText = `Wilayah: ${displayName.split(',')[0]}`;
     spatialBadge.style.display = 'flex';
+    if (typeof syncAoiTabBadge === 'function') syncAoiTabBadge();
+    if (typeof switchFilterPanelTab === 'function') switchFilterPanelTab('aoi');
     if (effBbox && effBbox.isValid()) {
         map.fitBounds(effBbox, { padding: [15, 15], maxZoom: 15 });
     } else {
@@ -434,26 +649,37 @@ if (customGeocoderInput) {
             return;
         }
 
-        // 2. Pencarian Cepat Wilayah Nasional (Pulau / Provinsi) & Lembar Peta (NLP) di Memori RAM Lokal (0ms)
-        const localRegionMatches = searchPredefinedRegions(query);
+        // 2. Pencarian Cepat Poligon Wilayah & Batas Administrasi Resmi BIG (Region/Provinsi/Kab/Kec) & NLP (0ms)
+        if (!adminIndexItems) ensureAdminIndexLoaded();
+        const adminMatches = searchLocalAdminIndex(query, 6);
         const localMatches = searchLocalNlpFeatures(query, 4);
         geocoderResultsDropdown.innerHTML = '';
 
-        // Tampilkan wilayah pulau / provinsi instan di urutan paling atas
-        if (localRegionMatches.length > 0) {
-            localRegionMatches.slice(0, 3).forEach(reg => {
+        // Tampilkan hasil poligon Region / Batas Administrasi Resmi BIG di urutan paling atas
+        if (adminMatches.length > 0) {
+            adminMatches.forEach(adm => {
+                const badgeStyle = adm.level === 'reg'
+                    ? 'background:#fef3c7; color:#b45309;'
+                    : (adm.level === 'prov'
+                        ? 'background:#dbeafe; color:#1d4ed8;'
+                        : (adm.level === 'kab' ? 'background:#ccfbf1; color:#0f766e;' : 'background:#f3e8ff; color:#7e22ce;'));
+                const levelText = adm.level === 'reg'
+                    ? 'Region'
+                    : (adm.level === 'prov' ? 'Provinsi' : (adm.level === 'kab' ? 'Kab/Kota' : 'Kecamatan'));
+                const iconEmoji = adm.level === 'reg' ? '🏝️' : '🏛️';
                 const itemDiv = document.createElement('div');
                 itemDiv.className = 'geocoder-result-item';
-                itemDiv.style.borderLeft = '3px solid #16a34a';
-                itemDiv.style.background = '#f0fdf4';
+                itemDiv.style.borderLeft = adm.level === 'reg' ? '3px solid #d97706' : '3px solid #0f766e';
+                itemDiv.style.background = adm.level === 'reg' ? '#fffbeb' : '#f0fdfa';
                 itemDiv.innerHTML = `
-                    <div style="font-weight:700; color:#15803d; display:flex; align-items:center; gap:6px;">
-                        <span>🏛️ ${reg.name}</span>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                        <span style="font-weight:700; color:#134e4a;">${iconEmoji} ${adm.name}</span>
+                        <span style="font-size:9.5px; ${badgeStyle} padding:1.5px 6px; border-radius:4px; font-weight:700; flex-shrink:0;">${levelText}</span>
                     </div>
-                    <div style="font-size:10.5px; color:#166534; margin-top:1px;">${reg.subtitle} • Cakupan Utuh Tanpa Terpotong</div>
+                    <div style="font-size:10.5px; color:#0f766e; margin-top:1px;">${adm.parent} • Batas Poligon Resmi BIG</div>
                 `;
                 itemDiv.addEventListener('click', () => {
-                    applyGeocodedLocation(reg.lat, reg.lon, reg.bbox, reg.name);
+                    applyAdminBoundarySelection(adm);
                 });
                 geocoderResultsDropdown.appendChild(itemDiv);
             });
@@ -490,8 +716,8 @@ if (customGeocoderInput) {
         searchNotice.style.fontSize = '11px';
         searchNotice.style.color = '#64748b';
         searchNotice.style.fontStyle = 'italic';
-        const hasLocal = (localRegionMatches.length > 0 || localMatches.length > 0);
-        searchNotice.innerText = hasLocal ? 'Mencari alamat / wilayah lainnya...' : 'Mencari lembar peta & wilayah...';
+        const hasLocal = (adminMatches.length > 0 || localMatches.length > 0);
+        searchNotice.innerText = hasLocal ? 'Mencari alamat / lokasi lainnya...' : 'Mencari lembar peta & wilayah...';
         geocoderResultsDropdown.appendChild(searchNotice);
         geocoderResultsDropdown.style.display = 'block';
 
@@ -501,7 +727,7 @@ if (customGeocoderInput) {
             if (notice) notice.remove();
 
             if (!results || results.length === 0) {
-                if (localMatches.length === 0) {
+                if (!hasLocal) {
                     geocoderResultsDropdown.innerHTML = '<div style="padding:8px 10px; font-size:11px; color:#888; font-style:italic;">Wilayah atau NLP tidak ditemukan</div>';
                     geocoderResultsDropdown.style.display = 'block';
                 }
@@ -551,12 +777,7 @@ if (btnClearGeocoderSearch) {
             spatialBadge.style.display = 'none';
             selectedJobFilter = null;
             clearAoiUploadFilter();
-            if (isDataLoadedAndActive) {
-                updateFiltersCascade();
-            } else {
-                markFilterModified();
-            }
-            map.setView([-2, 118], 5);
+            handleSpatialFilterCleared('Filter wilayah pencarian telah dihapus.');
         }
     });
 }

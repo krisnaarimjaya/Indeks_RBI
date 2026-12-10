@@ -17,6 +17,65 @@ let tempUploadedAoiName = '';
 let lastSpatialSummaryData = null;
 let lastSpatialSummaryText = '';
 
+// HELPER SINKRONISASI BADGE TAB AOI & WILAYAH
+function syncAoiTabBadge() {
+    const aoiTabBadge = document.getElementById('aoi-tab-active-badge');
+    if (!aoiTabBadge) return;
+    const isActive = (currentSpatialBounds !== null || currentAoiPolygon !== null);
+    aoiTabBadge.style.display = isActive ? 'inline-block' : 'none';
+}
+
+// HELPER CEK APAKAH MASIH ADA FILTER NON-SPASIAL AKTIF
+function hasActiveNonSpatialFilters() {
+    const hasScale = (typeof selectedScales !== 'undefined' && selectedScales.length > 0);
+    const hasYear = (typeof selectedYears !== 'undefined' && selectedYears.length > 0);
+    const hasMethod = (typeof selectedMethods !== 'undefined' && selectedMethods.length > 0);
+    const hasMutakhir = (typeof switchMutakhir !== 'undefined' && switchMutakhir && switchMutakhir.checked);
+    const hasJob = (typeof selectedJobFilter !== 'undefined' && selectedJobFilter !== null);
+    const hasJenisDg = document.getElementById('filter-jenis-dg') && document.getElementById('filter-jenis-dg').value !== 'all';
+    const hasResolusi = document.getElementById('filter-resolusi') && document.getElementById('filter-resolusi').value !== 'all';
+    return hasScale || hasYear || hasMethod || hasMutakhir || hasJob || hasJenisDg || hasResolusi;
+}
+
+// HELPER BERSIHKAN FILTER SPASIAL/AOI TANPA MEMICU RENDER 59.580 DATA PENUH SE-INDONESIA
+function handleSpatialFilterCleared(toastMsg = 'Filter wilayah/AOI dihapus.') {
+    syncAoiTabBadge();
+    closeModal('aoi-result-modal');
+    lastSpatialSummaryData = null;
+    lastSpatialSummaryText = '';
+    currentSpatialIntersectedFeatures = [];
+    activeSpatialScales = null;
+    map.closePopup();
+
+    if (!hasActiveNonSpatialFilters()) {
+        // Tidak ada filter skala/tahun/metode lain: bersihkan peta agar tidak me-render seluruh data nasional
+        isDataLoadedAndActive = false;
+        if (geojsonLayer) geojsonLayer.clearLayers();
+        if (typeof currentMountedLayers !== 'undefined') currentMountedLayers.clear();
+        latestFilteredFeatures = [];
+        activeTimelineYear = null;
+        if (typeof stopTimelineAnimation === 'function') stopTimelineAnimation();
+        if (typeof syncTimelineVisibility === 'function') syncTimelineVisibility();
+        if (typeof populateStandardScaleOptions === 'function') populateStandardScaleOptions();
+        if (typeof populateStandardYearOptions === 'function') populateStandardYearOptions();
+        if (typeof populateStandardMethodOptions === 'function') populateStandardMethodOptions();
+        if (typeof resetApplyButtonState === 'function') resetApplyButtonState();
+        updateFiltersCascade();
+        updateActiveFilterChips();
+        updateLegend();
+        map.setView([-2, 118], 5);
+        if (toastMsg && typeof showToast === 'function') showToast(toastMsg);
+    } else if (isDataLoadedAndActive) {
+        updateFiltersCascade();
+        updateActiveFilterChips();
+        updateLegend();
+        if (toastMsg && typeof showToast === 'function') showToast(toastMsg);
+    } else {
+        if (typeof markFilterModified === 'function') markFilterModified();
+        updateActiveFilterChips();
+    }
+}
+
 // FUNGSI BERSIHKAN FILTER UPLOAD AOI
 function clearAoiUploadFilter() {
     currentAoiPolygon = null;
@@ -29,6 +88,7 @@ function clearAoiUploadFilter() {
     if (aoiInput) aoiInput.value = "";
     const btnReopen = document.getElementById('btn-reopen-aoi-result');
     if (btnReopen) btnReopen.style.display = 'none';
+    syncAoiTabBadge();
 }
 
 // VARIABEL GLOBAL PENYIMPAN FITUR TERFILTER UNTUK LOGIKA UNDUH
@@ -40,10 +100,6 @@ btnResetSpatial.addEventListener('click', function () {
     currentSpatialBounds = null;
     spatialBadge.style.display = 'none';
     selectedJobFilter = null;
-    lastSpatialSummaryData = null;
-    lastSpatialSummaryText = '';
-    currentSpatialIntersectedFeatures = [];
-    activeSpatialScales = null;
     if (customGeocoderInput) customGeocoderInput.value = '';
     if (geocoderResultsDropdown) {
         geocoderResultsDropdown.style.display = 'none';
@@ -54,15 +110,7 @@ btnResetSpatial.addEventListener('click', function () {
         geocoderMarker = null;
     }
     clearAoiUploadFilter();
-    closeModal('aoi-result-modal');
-    map.closePopup();
-    if (isDataLoadedAndActive) {
-        updateFiltersCascade();
-    } else {
-        markFilterModified();
-    }
-    updateLegend();
-    map.setView([-2, 118], 5);
+    handleSpatialFilterCleared('Filter wilayah/AOI telah dihapus.');
 });
 
 if (btnViewSpatialSummary) {
@@ -80,8 +128,10 @@ btnClearAllFilters.addEventListener('click', function () {
     if (document.getElementById('filter-metode')) document.getElementById('filter-metode').value = 'all';
     if (document.getElementById('filter-jenis-dg')) document.getElementById('filter-jenis-dg').value = 'all';
     if (document.getElementById('filter-resolusi')) document.getElementById('filter-resolusi').value = 'all';
-    selectModeWarna.value = 'default';
-    if (legendModeWarnaSelect) legendModeWarnaSelect.value = 'default';
+    if (typeof isManualSymbologyMode !== 'undefined') isManualSymbologyMode = false;
+    if (typeof hiddenLegendClasses !== 'undefined') hiddenLegendClasses.clear();
+    selectModeWarna.value = 'skala';
+    if (legendModeWarnaSelect) legendModeWarnaSelect.value = 'skala';
     currentPolygonOpacity = 0.45;
     if (sliderPolygonOpacity) sliderPolygonOpacity.value = 45;
     if (labelPolygonOpacity) labelPolygonOpacity.innerText = '45%';

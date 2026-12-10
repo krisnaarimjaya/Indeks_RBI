@@ -8,6 +8,26 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 <!-- Catat fitur baru, perbaikan bug, atau perubahan untuk versi berikutnya di sini -->
 
+## [2.0.2] - 2026-12-10
+
+### Added
+- **Aset Poligon Batas Administrasi Resmi BIG (`assets/admin/`):** 79 file chunk GeoJSON 2D tersimplifikasi (bebas *sliver*) dari `PEMUTAKHIRAN_BATAS_WILAYAH_20260612.gdb` beserta indeks pencarian cepat `admin-index.json` (**7.841 entri**: 7 Region *dissolved*, 38 Provinsi, 514 Kabupaten/Kota, dan 7.282 Kecamatan) serta skrip generator `scripts/build-admin-chunks.py`.
+- **Smart Auto-Symbology:** Otomatis memilih mode pewarnaan **Skala Peta** saat > 1 skala tampil, dan beralih ke **Tahun Pembuatan** (atau **Metode**) saat hanya 1 skala aktif, dengan tetap menghormati pilihan manual pengguna.
+- **Toggle Sembunyi/Tampil Kelas Legenda (`👁` / `🚫`):** Menyembunyikan atau menampilkan sementara kelas warna langsung dari panel Legenda, dilengkapi kaki ringkasan `Total tampil: XX.XXX NLP` dan badge jumlah lembar di seluruh mode pewarnaan.
+- **Auto-Zoom Daftar Paket Pekerjaan:** Mengklik baris paket di panel bawah kini otomatis *zoom* ke extent sebaran lembar paket tersebut.
+
+### Changed
+- **Pencarian Wilayah & Analisis AOI:** Menghapus BBOX *predefined* lama sehingga pencarian wilayah lokal 100% berbasis poligon resmi BIG (di-cache otomatis di IndexedDB `admin_geom_cache`), memisahkan status BBOX vs Poligon, otomatis berpindah ke tab **AOI & Wilayah**, serta mengklik baris skala di tabel ringkasan langsung memfilter peta, menciutkan kartu ringkasan, dan *zoom*.
+- **Peta Dasar (Basemap):** Merapikan nomenklatur & deskripsi seluruh 8 basemap secara ringkas dan objektif (menghapus istilah teknis internal seperti *Bebas Blokir* / *API key* / *pengganti OSM*).
+- **Sakelar `Hanya Data Termutakhir (< 5 Thn)`:** Kini melanjutkan *cascading filter* dengan mempertahankan pilihan skala/tahun/metode pengguna sebelumnya (tidak lagi menimpa atau mereset semua filter).
+- **Tata Letak Legenda & Kartu Ringkasan:** Menggeser `.map-legend` agar tidak menutupi tombol zoom `+ / -`, menghormati tombol tutup (`×`) legenda, merapikan tampilan kartu ringkasan saat diciutkan (*minimized*), dan mencegah kolom `Status` terpotong.
+
+### Fixed
+- **Performa Analisis Spasial Region Kepulauan (Maluku/Sumatera):** Menghilangkan *freeze* / *Page Unresponsive* dengan mengganti deduplikasi $O(N^2)$ ke `Set`, memprioritaskan atribut `luas` resmi BIG dibanding loop `turf.area()`, serta mengganti fallback `turf.booleanIntersects()` dengan uji segmen cepat **Liang-Barsky**.
+- **Responsivitas Hover & Klik Lembar NLP:** Mengembalikan rendering indeks ke Single Canvas Leaflet dengan pengurutan skala deterministik dan `pointer-events: none` pada `rbi-highlight-pane` sehingga hover & klik kembali instan sekaligus menjaga skala lebih besar tetap di atas skala lebih kecil.
+- **Label Citra Satelit Hybrid & Basemap Referensi:** Memperbaiki `setBasemapLayer()` menggunakan `setZIndex(z++)` agar lapisan batas & nama tempat tampil di atas citra satelit.
+- **Bug Filter Spasial & Toggle Legenda:** Menghapus pencarian wilayah/AOI tidak lagi me-render penuh 59.580 grid nasional bila tidak ada filter lain; memperbaiki spinner loading yang tidak berhenti dan garis tepi poligon (`opacity: 1`) saat kelas legenda ditampilkan kembali.
+
 ## [2.0.1] - 2026-12-10
 
 ### Added

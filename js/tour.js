@@ -80,7 +80,7 @@ function getDriverStepsForCurrentTheme() {
             element: '#btn-toggle-basemap',
             popover: {
                 title: 'Pilihan Peta Dasar (Basemap)',
-                description: 'Pilih dari <b>8 peta dasar resmi bebas blokir</b>, termasuk <b>Peta Dasar RBI (BIG)</b>, Esri Light Gray, Esri Streets, Citra Satelit Hybrid, Topografi, hingga Mode Gelap.',
+                description: 'Pilih dari <b>8 pilihan peta dasar</b>, termasuk <b>Peta Dasar RBI (BIG)</b>, Esri Light Gray, Esri Streets, Citra Satelit Hybrid, Topografi, hingga Mode Gelap.',
                 side: 'left',
                 align: 'start'
             }
