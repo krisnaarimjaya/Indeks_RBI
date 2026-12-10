@@ -221,15 +221,66 @@ scaleCheckboxContainer.addEventListener('click', function (e) { e.stopPropagatio
 yearCheckboxContainer.addEventListener('click', function (e) { e.stopPropagation(); });
 if (methodCheckboxContainer) methodCheckboxContainer.addEventListener('click', function (e) { e.stopPropagation(); });
 
-// Tutup dropdown jika klik dilakukan di luar panel
-document.addEventListener('click', function () {
-    scaleCheckboxContainer.classList.remove('show');
-    wrapperDropdownSkala.classList.remove('open');
-    yearCheckboxContainer.classList.remove('show');
-    wrapperDropdownTahun.classList.remove('open');
+// HELPER UNIVERSAL TUTUP SEMUA DROPDOWN FILTER
+function closeAllFilterDropdowns() {
+    if (scaleCheckboxContainer) scaleCheckboxContainer.classList.remove('show');
+    if (wrapperDropdownSkala) wrapperDropdownSkala.classList.remove('open');
+    if (yearCheckboxContainer) yearCheckboxContainer.classList.remove('show');
+    if (wrapperDropdownTahun) wrapperDropdownTahun.classList.remove('open');
     if (methodCheckboxContainer) methodCheckboxContainer.classList.remove('show');
     if (wrapperDropdownMetode) wrapperDropdownMetode.classList.remove('open');
+}
+
+// Tutup dropdown jika klik dilakukan di luar panel
+document.addEventListener('click', closeAllFilterDropdowns);
+
+// Tutup dropdown jika pengguna menekan tombol Escape
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        closeAllFilterDropdowns();
+    }
 });
+
+// KONTROL TAMPIL/SEMBUNYI TIMELINE SLIDER
+let isTimelineManuallyHidden = false;
+const btnToggleTimeline = document.getElementById('btn-toggle-timeline');
+const btnHideTimeline = document.getElementById('btn-hide-timeline');
+
+function syncTimelineVisibility() {
+    if (!timelineControl) return;
+    const canShow = (typeof isDataLoadedAndActive !== 'undefined' && isDataLoadedAndActive && typeof selectedScales !== 'undefined' && selectedScales.length > 0);
+    if (canShow && !isTimelineManuallyHidden) {
+        timelineControl.style.display = 'flex';
+        if (btnToggleTimeline) btnToggleTimeline.classList.add('active');
+    } else {
+        timelineControl.style.display = 'none';
+        if (btnToggleTimeline) btnToggleTimeline.classList.remove('active');
+    }
+}
+
+if (btnToggleTimeline) {
+    btnToggleTimeline.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (typeof isDataLoadedAndActive === 'undefined' || !isDataLoadedAndActive || !selectedScales || selectedScales.length === 0) {
+            if (typeof showToast === 'function') showToast('Tampilkan data indeks dengan pilihan skala terlebih dahulu untuk memakai Jalur Waktu.');
+            return;
+        }
+        isTimelineManuallyHidden = !isTimelineManuallyHidden;
+        if (isTimelineManuallyHidden && typeof stopTimelineAnimation === 'function') {
+            stopTimelineAnimation();
+        }
+        syncTimelineVisibility();
+    });
+}
+
+if (btnHideTimeline) {
+    btnHideTimeline.addEventListener('click', function (e) {
+        e.stopPropagation();
+        isTimelineManuallyHidden = true;
+        if (typeof stopTimelineAnimation === 'function') stopTimelineAnimation();
+        syncTimelineVisibility();
+    });
+}
 
 // ============================================================
 // LOGIKA TAB & COLLAPSE PANEL FILTER KIRI

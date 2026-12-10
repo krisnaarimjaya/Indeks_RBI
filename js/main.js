@@ -35,10 +35,14 @@ if (btnForceSync) {
 }
 
 const filterJenisDg = document.getElementById('filter-jenis-dg');
-if (filterJenisDg) filterJenisDg.addEventListener('change', function () { activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation(); if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified(); });
+if (filterJenisDg) filterJenisDg.addEventListener('change', function () {
+    syncCascadingDropdownOptions('all');
+});
 
 const filterResolusi = document.getElementById('filter-resolusi');
-if (filterResolusi) filterResolusi.addEventListener('change', function () { activeTimelineYear = null; selectedJobFilter = null; stopTimelineAnimation(); if (isDataLoadedAndActive) updateFiltersCascade(); else markFilterModified(); });
+if (filterResolusi) filterResolusi.addEventListener('change', function () {
+    syncCascadingDropdownOptions('all');
+});
 
 switchMutakhir.addEventListener('change', function () {
     activeTimelineYear = null;
@@ -72,14 +76,10 @@ switchMutakhir.addEventListener('change', function () {
         selectedMethods = [];
     }
 
-    if (isDataLoadedAndActive) {
-        updateFiltersCascade();
-    } else {
-        populateStandardScaleOptions();
-        populateStandardYearOptions();
-        populateStandardMethodOptions();
-        markFilterModified();
-    }
+    populateStandardScaleOptions();
+    populateStandardYearOptions();
+    populateStandardMethodOptions();
+    markFilterModified();
     updateScaleDropdownLabel();
     updateYearDropdownLabel();
     updateMethodDropdownLabel();
@@ -120,9 +120,9 @@ if (btnExportRecapCsv) {
             showToast("Belum ada data statistik ketersediaan untuk diekspor.");
             return;
         }
-        let csv = 'Skala,Luas Daratan (km2),Persentase Ketersediaan (%)\r\n';
+        let csv = 'Skala,Jumlah NLP,Luas Daratan (km2),Persentase Ketersediaan (%),Persentase Mutakhir (%)\r\n';
         window._lastCalculatedRecap.rows.forEach(r => {
-            csv += `"${r.labelSkala}",${r.luas.toFixed(2)},${r.percentage.toFixed(2)}\r\n`;
+            csv += `"${r.labelSkala}",${r.nlpCount || 0},${r.luas.toFixed(2)},${r.percentage.toFixed(2)},${(r.mutakhirPct || 0).toFixed(1)}\r\n`;
         });
         const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -145,9 +145,9 @@ if (btnCopyRecapTable) {
             showToast("Belum ada data statistik ketersediaan untuk disalin.");
             return;
         }
-        let tsv = 'Skala\tLuas Daratan (km²)\t% Ketersediaan\r\n';
+        let tsv = 'Skala\tJumlah NLP\tLuas Daratan (km²)\t% Ketersediaan\t% Mutakhir\r\n';
         window._lastCalculatedRecap.rows.forEach(r => {
-            tsv += `${r.labelSkala}\t${r.luas.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\t${r.percentage.toFixed(2)}%\r\n`;
+            tsv += `${r.labelSkala}\t${(r.nlpCount || 0).toLocaleString('id-ID')}\t${r.luas.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\t${r.percentage.toFixed(2)}%\t${(r.mutakhirPct || 0).toFixed(1)}%\r\n`;
         });
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(tsv).then(() => {
@@ -190,6 +190,7 @@ function resetApplyButtonState() {
 }
 
 async function applySelectedFilters() {
+    if (typeof closeAllFilterDropdowns === 'function') closeAllFilterDropdowns();
     dismissInitialMapHint();
     const btn = document.getElementById('btn-apply-filter');
     const textEl = document.getElementById('btn-apply-filter-text');

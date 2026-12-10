@@ -169,7 +169,10 @@ function selectAndHighlightLayer(layer) {
     if (selectedHighlightLayer) {
         map.removeLayer(selectedHighlightLayer);
     }
+    ensureScalePanesInitialized();
     selectedHighlightLayer = L.geoJSON(layer.feature, {
+        pane: 'rbi-highlight-pane',
+        renderer: scalePaneRenderers['rbi-highlight-pane'],
         style: {
             color: '#00ffff',
             weight: 4.5,
@@ -286,9 +289,59 @@ map.on('popupclose', function () {
     }
 });
 
+// ============================================================
+// HIERARKI LEAFLET PANE BERDASARKAN SKALA PETA
+// Menjamin skala lebih besar (1:1.000, 1:5.000, dst.) SELALU tampil
+// dan menerima klik/hover di atas skala lebih kecil (1:250.000, 1:1.000.000)
+// ============================================================
+const SCALE_PANE_TIERS = [
+    { maxDenom: 1500, name: 'rbi-scale-1000', zIndex: 450 },
+    { maxDenom: 7500, name: 'rbi-scale-5000', zIndex: 445 },
+    { maxDenom: 15000, name: 'rbi-scale-10000', zIndex: 440 },
+    { maxDenom: 35000, name: 'rbi-scale-25000', zIndex: 435 },
+    { maxDenom: 75000, name: 'rbi-scale-50000', zIndex: 430 },
+    { maxDenom: 150000, name: 'rbi-scale-100000', zIndex: 425 },
+    { maxDenom: 350000, name: 'rbi-scale-250000', zIndex: 420 },
+    { maxDenom: 750000, name: 'rbi-scale-500000', zIndex: 415 },
+    { maxDenom: Infinity, name: 'rbi-scale-1000000', zIndex: 410 }
+];
+const scalePaneRenderers = {};
+let scalePanesReady = false;
+
+function ensureScalePanesInitialized() {
+    if (scalePanesReady) return;
+    const allPanes = [
+        { name: 'rbi-scale-other', zIndex: 405 },
+        ...SCALE_PANE_TIERS,
+        { name: 'rbi-highlight-pane', zIndex: 470 }
+    ];
+    allPanes.forEach(p => {
+        let paneEl = map.getPane(p.name);
+        if (!paneEl) {
+            paneEl = map.createPane(p.name);
+        }
+        paneEl.style.zIndex = String(p.zIndex);
+        scalePaneRenderers[p.name] = L.canvas({ pane: p.name });
+    });
+    scalePanesReady = true;
+}
+
+function getScalePaneNameForFeature(feature) {
+    const props = feature && feature.properties ? feature.properties : {};
+    const numScale = (typeof getNumericScale === 'function') ? getNumericScale(props[keySkala]) : 0;
+    if (!numScale || numScale <= 0) return 'rbi-scale-other';
+    for (let i = 0; i < SCALE_PANE_TIERS.length; i++) {
+        if (numScale <= SCALE_PANE_TIERS[i].maxDenom) {
+            return SCALE_PANE_TIERS[i].name;
+        }
+    }
+    return 'rbi-scale-1000000';
+}
+
 function ensureGeoJsonLayer() {
+    ensureScalePanesInitialized();
     if (!geojsonLayer) {
-        geojsonLayer = L.geoJSON(null, {
+        const layerOptions = {
             style: getFeatureStyle,
             onEachFeature: function (feature, layer) {
                 // INTERAKSI HOVER & KLIK CEPAT TANPA MERUSAK TATA LETAK Z-INDEX SKALA
@@ -320,7 +373,37 @@ function ensureGeoJsonLayer() {
                     currentMountedLayers.set(feature._uid, layer);
                 }
             }
-        }).addTo(map);
+        };
+
+        geojsonLayer = L.geoJSON(null, layerOptions).addTo(map);
+
+        // Override addData agar setiap fitur otomatis masuk ke pane & canvas renderer sesuai skalanya
+        geojsonLayer.addData = function (geojson) {
+            const features = Array.isArray(geojson)
+                ? geojson
+                : (geojson && geojson.type === 'FeatureCollection' ? geojson.features : (geojson ? [geojson] : []));
+            if (!features || features.length === 0) return this;
+
+            for (let i = 0; i < features.length; i++) {
+                const f = features[i];
+                if (!f || !f.geometry) continue;
+                const paneName = getScalePaneNameForFeature(f);
+                const opts = Object.assign({}, this.options, {
+                    pane: paneName,
+                    renderer: scalePaneRenderers[paneName]
+                });
+                const layer = L.GeoJSON.geometryToLayer(f, opts);
+                if (!layer) continue;
+                layer.feature = L.GeoJSON.asFeature(f);
+                layer.defaultOptions = layer.options;
+                this.resetStyle(layer);
+                if (opts.onEachFeature) {
+                    opts.onEachFeature(f, layer);
+                }
+                this.addLayer(layer);
+            }
+            return this;
+        };
     }
     return geojsonLayer;
 }
@@ -342,27 +425,73 @@ function updateActiveFilterChips() {
 
     const chips = [];
 
-    // 1. Skala
+    // 1. Skala (ringkas jadi 1 chip jika > 3 skala agar bar selalu kompak 1 baris)
     if (selectedScales && selectedScales.length > 0) {
-        selectedScales.forEach(sc => {
-            const num = getNumericScale(sc);
-            const label = num > 0 ? `1:${num.toLocaleString('id-ID')}` : sc;
+        if (selectedScales.length > 3) {
+            const scaleListText = selectedScales.map(sc => {
+                const num = getNumericScale(sc);
+                return num > 0 ? `1:${num.toLocaleString('id-ID')}` : sc;
+            }).join(', ');
             chips.push(`
-                <span class="filter-chip" title="Hapus filter skala ${label}">
-                    <span>Skala: ${label}</span>
-                    <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('skala', '${sc.replace(/'/g, "\\'")}')">×</button>
+                <span class="filter-chip filter-chip-summary" title="Skala aktif: ${scaleListText}. Klik × untuk menghapus semua skala.">
+                    <span>Skala: ${selectedScales.length} dipilih</span>
+                    <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('skala-all')">×</button>
                 </span>
             `);
-        });
+        } else {
+            selectedScales.forEach(sc => {
+                const num = getNumericScale(sc);
+                const label = num > 0 ? `1:${num.toLocaleString('id-ID')}` : sc;
+                chips.push(`
+                    <span class="filter-chip" title="Hapus filter skala ${label}">
+                        <span>Skala: ${label}</span>
+                        <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('skala', '${sc.replace(/'/g, "\\'")}')">×</button>
+                    </span>
+                `);
+            });
+        }
     }
 
-    // 2. Tahun & Status Termutakhir
+    // 2. Tahun & Status Termutakhir (ringkas jika > 3 tahun)
     if (switchMutakhir && switchMutakhir.checked) {
         if (isAllYearsSelected || selectedYears.length === 0) {
             chips.push(`
                 <span class="filter-chip" title="Hapus filter termutakhir">
                     <span>RBI Termutakhir (&lt; 5 thn)</span>
                     <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('mutakhir')">×</button>
+                </span>
+            `);
+        } else {
+            if (selectedYears.length > 3) {
+                chips.push(`
+                    <span class="filter-chip filter-chip-summary" title="Tahun aktif: ${selectedYears.join(', ')}. Klik × untuk menghapus semua tahun.">
+                        <span>Tahun: ${selectedYears.length} dipilih</span>
+                        <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('all-years')">×</button>
+                    </span>
+                `);
+            } else {
+                selectedYears.forEach(y => {
+                    chips.push(`
+                        <span class="filter-chip" title="Hapus filter tahun ${y}">
+                            <span>Tahun: ${y}</span>
+                            <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('tahun', '${y}')">×</button>
+                        </span>
+                    `);
+                });
+            }
+            chips.push(`
+                <span class="filter-chip" title="Hapus filter termutakhir">
+                    <span>RBI Termutakhir</span>
+                    <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('mutakhir')">×</button>
+                </span>
+            `);
+        }
+    } else if (selectedYears && selectedYears.length > 0) {
+        if (selectedYears.length > 3) {
+            chips.push(`
+                <span class="filter-chip filter-chip-summary" title="Tahun aktif: ${selectedYears.join(', ')}. Klik × untuk menghapus semua tahun.">
+                    <span>Tahun: ${selectedYears.length} dipilih</span>
+                    <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('all-years')">×</button>
                 </span>
             `);
         } else {
@@ -374,22 +503,7 @@ function updateActiveFilterChips() {
                     </span>
                 `);
             });
-            chips.push(`
-                <span class="filter-chip" title="Hapus filter termutakhir">
-                    <span>RBI Termutakhir</span>
-                    <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('mutakhir')">×</button>
-                </span>
-            `);
         }
-    } else if (selectedYears && selectedYears.length > 0) {
-        selectedYears.forEach(y => {
-            chips.push(`
-                <span class="filter-chip" title="Hapus filter tahun ${y}">
-                    <span>Tahun: ${y}</span>
-                    <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('tahun', '${y}')">×</button>
-                </span>
-            `);
-        });
     }
 
     // 4. Metode / Sumber Data / Jenis DG / Resolusi
@@ -414,15 +528,24 @@ function updateActiveFilterChips() {
         }
     } else {
         if (selectedMethods && selectedMethods.length > 0) {
-            selectedMethods.forEach(m => {
-                const shortM = m.length > 22 ? m.substring(0, 20) + '...' : m;
+            if (selectedMethods.length > 2) {
                 chips.push(`
-                    <span class="filter-chip" title="Hapus filter metode ${m}">
-                        <span>Metode: ${shortM}</span>
-                        <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('metode', '${m.replace(/'/g, "\\'")}')">×</button>
+                    <span class="filter-chip filter-chip-summary" title="Metode aktif: ${selectedMethods.join(', ')}. Klik × untuk menghapus semua metode.">
+                        <span>Metode: ${selectedMethods.length} dipilih</span>
+                        <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('metode-all')">×</button>
                     </span>
                 `);
-            });
+            } else {
+                selectedMethods.forEach(m => {
+                    const shortM = m.length > 22 ? m.substring(0, 20) + '...' : m;
+                    chips.push(`
+                        <span class="filter-chip" title="Hapus filter metode ${m}">
+                            <span>Metode: ${shortM}</span>
+                            <button type="button" class="filter-chip-remove" onclick="removeSpecificFilter('metode', '${m.replace(/'/g, "\\'")}')">×</button>
+                        </span>
+                    `);
+                });
+            }
         }
     }
 
@@ -465,18 +588,40 @@ function updateActiveFilterChips() {
 }
 
 window.removeSpecificFilter = function (type, val) {
-    if (type === 'skala') {
-        selectedScales = selectedScales.filter(s => s !== val);
+    if (type === 'skala-all') {
+        selectedScales = [];
+        isAllScalesSelected = false;
         updateScaleDropdownLabel();
         if (scaleCheckboxContainer) {
             scaleCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-                if (cb.value === val) {
+                cb.checked = false;
+                cb.closest('.ux-checkbox-item')?.classList.remove('checked');
+            });
+        }
+        if (!isDataLoadedAndActive) populateStandardYearOptions();
+    } else if (type === 'skala') {
+        selectedScales = selectedScales.filter(s => !isScaleMatched(s, [val]));
+        isAllScalesSelected = false;
+        updateScaleDropdownLabel();
+        if (scaleCheckboxContainer) {
+            scaleCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                if (isScaleMatched(cb.value, [val])) {
                     cb.checked = false;
                     cb.closest('.ux-checkbox-item')?.classList.remove('checked');
                 }
             });
         }
         if (!isDataLoadedAndActive) populateStandardYearOptions();
+    } else if (type === 'metode-all') {
+        selectedMethods = [];
+        isAllMethodsSelected = false;
+        updateMethodDropdownLabel();
+        if (methodCheckboxContainer) {
+            methodCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                cb.checked = false;
+                cb.closest('.ux-checkbox-item')?.classList.remove('checked');
+            });
+        }
     } else if (type === 'tahun') {
         selectedYears = selectedYears.filter(y => y !== val);
         isAllYearsSelected = false;
@@ -586,10 +731,25 @@ function renderFilteredMap(featuresData, isAnimating = false) {
 
     // 1. INSTANT STATISTIK & SIDEBAR (Langsung terhitung dalam hitungan milidetik)
     let totalLuasTerfilter = 0;
+    const distinctScalesInResult = new Set();
     for (let i = 0; i < featuresData.length; i++) {
-        totalLuasTerfilter += parseFloat(featuresData[i].properties[keyLuas]) || 0;
+        const props = featuresData[i].properties || {};
+        totalLuasTerfilter += parseFloat(props[keyLuas]) || 0;
+        const scNum = getNumericScale(props[keySkala]);
+        if (scNum > 0) distinctScalesInResult.add(scNum);
     }
     document.getElementById('total-luas').innerText = `${totalLuasTerfilter.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km²`;
+    if (statsTitleLabel) {
+        if (distinctScalesInResult.size > 1) {
+            statsTitleLabel.innerText = `Akumulasi Luas (${distinctScalesInResult.size} Skala) ⓘ`;
+            statsTitleLabel.title = 'Penjumlahan luas lembar dari seluruh skala yang tampil (termasuk area bertumpuk antar skala). Untuk luas cakupan per skala, buka tombol Info & Rekapitulasi (i).';
+            statsTitleLabel.style.cursor = 'help';
+        } else {
+            statsTitleLabel.innerText = 'Total Luas Terfilter';
+            statsTitleLabel.title = 'Total luas lembar indeks peta yang tampil pada skala terpilih.';
+            statsTitleLabel.style.cursor = 'default';
+        }
+    }
 
     if (!isAnimating) {
         if (debounceMapTimeout) clearTimeout(debounceMapTimeout);

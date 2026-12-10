@@ -4,8 +4,8 @@
 
 /* STYLE DRIVER.JS PANDUAN PENGGUNAAN MENIRU POPUP ATRIBUT DATA (RBI POPUP CARD) */
 .driver-popover {
-    max-width: 360px !important;
-    min-width: 300px !important;
+    max-width: 365px !important;
+    min-width: 295px !important;
     padding: 0 !important;
     border-radius: 12px !important;
     background: #ffffff !important;
@@ -13,27 +13,28 @@
     box-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.08) !important;
     font-family: 'Plus Jakarta Sans', sans-serif !important;
     border: none !important;
-    overflow: hidden !important;
+    overflow: visible !important;
 }
 
 .driver-popover-title {
     font-size: 13.5px !important;
     font-weight: 800 !important;
-    letter-spacing: 0.3px !important;
+    letter-spacing: 0.25px !important;
     margin: 0 !important;
     padding: 12px 38px 12px 16px !important;
     color: #ffffff !important;
     background: linear-gradient(135deg, #1565c0, #0d47a1) !important;
     border: none !important;
+    border-radius: 12px 12px 0 0 !important;
     line-height: 1.4 !important;
     display: block !important;
 }
 
 .driver-popover-description {
-    font-size: 12.5px !important;
-    line-height: 1.65 !important;
+    font-size: 12.3px !important;
+    line-height: 1.62 !important;
     color: #475569 !important;
-    padding: 14px 16px !important;
+    padding: 13px 16px !important;
     margin: 0 !important;
     background: #ffffff !important;
 }
@@ -43,10 +44,22 @@
     font-weight: 700 !important;
 }
 
+.driver-tour-tip {
+    margin-top: 8px;
+    padding: 6px 9px;
+    background: #eff6ff;
+    border-left: 3px solid #1976d2;
+    border-radius: 0 6px 6px 0;
+    font-size: 11.3px;
+    color: #1e3a8a;
+    line-height: 1.45;
+}
+
 .driver-popover-footer {
     padding: 10px 16px 12px 16px !important;
     background: #f8fafc !important;
     border-top: 1px solid #e2e8f0 !important;
+    border-radius: 0 0 12px 12px !important;
     margin: 0 !important;
     display: flex !important;
     align-items: center !important;

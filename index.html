@@ -63,7 +63,7 @@
                     <path d="m14.83 14.83 4.24 4.24"></path>
                     <path d="m9.17 14.83-4.24 4.24"></path>
                 </svg>Indeks DG Dasar<span
-                    style="font-size: 9.5px; background: rgba(245, 158, 11, 0.18); color: #d97706; padding: 1px 6px; border-radius: 4px; font-weight: 700; margin-left: 5px; border: 1px solid rgba(245, 158, 11, 0.35); vertical-align: 1px;">Dev</span>
+                    style="font-size: 9.5px; background: #fbbf24; color: #0f172a; padding: 1px 6px; border-radius: 4px; font-weight: 800; margin-left: 6px; border: 1px solid #f59e0b; box-shadow: 0 1px 2px rgba(0,0,0,0.2); vertical-align: 1px; letter-spacing: 0.2px;">Dev</span>
             </button>
         </div>
 
@@ -86,13 +86,12 @@
     <div id="map-container">
         <div id="map"></div>
 
-        <!-- ACTIVE FILTER CHIPS BAR (FLOATING AT TOP) -->
+        <!-- ACTIVE FILTER CHIPS BAR (FLOATING AT TOP - KOMPAK 1 BARIS) -->
         <div id="active-filter-bar">
-            <span
-                style="font-size: 11px; font-weight: 700; color: #475569; display: flex; align-items: center; gap: 4px;">
+            <span class="active-filter-bar-prefix">
                 <span>⚡</span> <span>Filter:</span>
             </span>
-            <div id="active-filter-chips-list" style="display: flex; gap: 5px; align-items: center; flex-wrap: wrap;">
+            <div id="active-filter-chips-list" class="active-filter-chips-list">
             </div>
             <button type="button" id="btn-clear-active-chips" class="filter-chip-clear"
                 title="Reset seluruh filter aktif">
@@ -155,6 +154,15 @@
                 </svg>
             </button>
 
+            <!-- TIMELINE SLIDER TOGGLE -->
+            <button class="map-tool-btn" id="btn-toggle-timeline" title="Tampilkan / Sembunyikan Jalur Waktu (Timeline)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polyline points="12 7 12 12 15.5 14"></polyline>
+                </svg>
+            </button>
+
             <!-- INFO REKAP -->
             <button class="info-trigger-btn" id="open-info-btn" title="Informasi & Rekapitulasi Data">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -174,6 +182,7 @@
 
             <div style="width: 22px; height: 1px; background: #cbd5e1; margin: 2px auto;"></div>
 
+            <div id="tour-group-map-nav" style="display: flex; flex-direction: column; gap: 6px; align-items: center;">
             <!-- ZOOM EXTENT -->
             <button class="map-tool-btn" id="btn-zoom-extent" title="Zoom ke Extent Seluruh Data Terfilter">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -211,6 +220,7 @@
                     <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
             </button>
+            </div>
         </div>
 
         <!-- POPOVER PILIHAN BASEMAP -->
@@ -324,12 +334,13 @@
 
         <div id="timeline-control" class="timeline-control">
             <button id="btn-play-timeline" title="Putar Riwayat">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
                     <polygon points="5 3 19 12 5 21 5 3"></polygon>
                 </svg>
             </button>
             <input type="range" id="timeline-slider" min="0" max="0" value="0">
             <span id="timeline-label">Memproses...</span>
+            <button type="button" id="btn-hide-timeline" class="timeline-hide-btn" title="Sembunyikan Jalur Waktu (buka kembali lewat ikon jam di kanan)">&times;</button>
         </div>
 
         <div id="map-legend" class="map-legend collapsed" title="Klik untuk memperluas Legenda dan Gaya Peta">
@@ -363,8 +374,8 @@
                         <span class="symbology-instant-badge">Live</span>
                     </div>
                     <select id="legend-mode-warna-select" class="legend-mode-select">
-                        <option value="default" selected>Default (Biru Seragam)</option>
-                        <option value="skala">Skala Peta (Hierarki Visual)</option>
+                        <option value="skala" selected>Skala Peta (Hierarki Visual)</option>
+                        <option value="default">Default (Biru Seragam)</option>
                         <option value="tahun">Tahun Pembuatan (Gradasi Waktu)</option>
                         <option value="metode">Metode Pembuatan</option>
                         <option value="mutakhir">Status Kemutakhiran (Biner)</option>
@@ -432,6 +443,7 @@
 
             <!-- TAB 1: KRITERIA FILTER -->
             <div id="panel-tab-content-filter" class="tab-content">
+                <div id="tour-group-layer-status">
                 <!-- 1. LAYER SELECTION -->
                 <div class="filter-group" id="group-filter-layer">
                     <label for="filter-mode-layer" style="color: #1565c0; font-weight: 700;">
@@ -469,7 +481,9 @@
                         </label>
                     </div>
                 </div>
+                </div>
 
+                <div id="tour-group-cascading-filters">
                 <!-- 3. FILTER SKALA PETA (FULL WIDTH, BERSIH & TIDAK TERPOTONG) -->
                 <div class="filter-group" id="group-filter-skala">
                     <label for="btn-dropdown-skala">
@@ -555,9 +569,10 @@
                         </div>
                     </div>
                 </div>
+                </div>
 
                 <!-- 7. ACTION BAR TERPADU (TAMPILKAN + RESET 1 BARIS) -->
-                <div class="filter-action-row">
+                <div class="filter-action-row" id="tour-group-action-bar">
                     <div class="filter-group" id="group-btn-apply" style="flex: 1;">
                         <button id="btn-apply-filter" class="apply-filter-btn"
                             title="Klik untuk memuat dan menampilkan data sesuai kriteria filter yang dipilih">
@@ -585,19 +600,7 @@
                     <div id="total-luas" class="stats-value">0 km²</div>
                 </div>
 
-                <!-- 9. LINK CEPAT KE PENGATURAN GAYA & SIMBOLOGI -->
-                <div class="legend-quick-callout" onclick="focusAndOpenLegend();"
-                    title="Klik untuk membuka dan mengatur mode pewarnaan serta transparansi layer di panel legenda peta">
-                    <div style="display: flex; align-items: center; gap: 6px;">
-                        <span style="font-size: 13px;">🎨</span>
-                        <div>
-                            <div style="font-weight: 700; color: #1e40af; font-size: 11px;">Gaya &amp; Simbologi</div>
-                        </div>
-                    </div>
-                    <span style="color: #2563eb; font-weight: 700; font-size: 10.5px; white-space: nowrap;">Buka Legenda &rsaquo;</span>
-                </div>
-
-                <!-- 10. STATUS & SYNC FOOTER -->
+                <!-- 9. STATUS & SYNC FOOTER -->
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 7px; padding-top: 6px; border-top: 1px dashed #e2e8f0;">
                     <div id="status-loading" class="loading-tag" style="margin-top: 0;">Filter siap ditentukan.</div>
                     <button id="btn-force-sync" class="sync-data-btn"
@@ -809,22 +812,17 @@
                 </div>
             </div>
 
-            <!-- REKAP KPI SUMMARY CARDS CONTAINER -->
+            <!-- REKAP KPI SUMMARY CARDS CONTAINER (2 KPI NASIONAL TETAP, TIDAK TERPENGARUH TOGGLE < 5 THN) -->
             <div id="recap-kpi-container" class="recap-kpi-grid" style="display: none;">
                 <div class="recap-kpi-card">
-                    <div class="recap-kpi-label">Luas Terpetakan</div>
-                    <div class="recap-kpi-value" id="kpi-recap-luas">-</div>
-                    <div class="recap-kpi-sub" id="kpi-recap-luas-sub">0% Total Indonesia</div>
+                    <div class="recap-kpi-label">Tingkat Kemutakhiran Data</div>
+                    <div class="recap-kpi-value" id="kpi-recap-mutakhir">-</div>
+                    <div class="recap-kpi-sub" id="kpi-recap-mutakhir-sub">Proporsi data &lt; 5 tahun dari seluruh indeks</div>
                 </div>
                 <div class="recap-kpi-card">
-                    <div class="recap-kpi-label">Skala Tersedia</div>
-                    <div class="recap-kpi-value" id="kpi-recap-skala-count">-</div>
-                    <div class="recap-kpi-sub">Multi Skala Standar BIG</div>
-                </div>
-                <div class="recap-kpi-card">
-                    <div class="recap-kpi-label">Cakupan Tertinggi</div>
-                    <div class="recap-kpi-value" id="kpi-recap-top-skala">-</div>
-                    <div class="recap-kpi-sub" id="kpi-recap-top-pct">-</div>
+                    <div class="recap-kpi-label">Produksi Terbaru</div>
+                    <div class="recap-kpi-value" id="kpi-recap-latest-year">-</div>
+                    <div class="recap-kpi-sub" id="kpi-recap-year-range">Rentang tahun produksi nasional</div>
                 </div>
             </div>
 
@@ -846,22 +844,22 @@
             </div>
 
             <p id="info-recap-footnote-1" style="font-size: 10px; color:#c62828; font-style: italic; margin-top:-2px;">
-                Tabel rekapitulasi di bawah ini dihitung dari data ketersediaan termutakhir nasional untuk menjamin
-                keakuratan statistik spasial bebas tumpang tindih.</p>
+                Tabel rekapitulasi di bawah ini dihitung dari data ketersediaan termutakhir nasional (bebas tumpang tindih di dalam masing-masing skala).</p>
 
             <table class="recap-table">
                 <thead id="recap-table-head">
                     <tr>
                         <th>Skala</th>
-                        <th class="text-right">Luas Daratan* km²</th>
-                        <th class="text-center">% Ketersediaan**</th>
-                        <th class="text-center" style="width: 50px;" title="Filter skala ini langsung pada peta">Peta
-                        </th>
+                        <th class="text-right">Jumlah<span class="th-unit">NLP</span></th>
+                        <th class="text-right">Luas Daratan*<span class="th-unit">(km²)</span></th>
+                        <th class="text-center">Ketersediaan**<span class="th-unit">(%)</span></th>
+                        <th class="text-center">Mutakhir***<span class="th-unit">(%)</span></th>
+                        <th class="text-center" style="width: 44px;" title="Filter skala ini langsung pada peta">Peta</th>
                     </tr>
                 </thead>
                 <tbody id="recap-table-body">
                     <tr>
-                        <td colspan="4" class="text-center"
+                        <td colspan="6" class="text-center"
                             style="padding: 24px 16px; color: #64748b; font-size: 12px; background: #f8fafc;">
                             <div style="font-weight: 700; color: #334155; margin-bottom: 4px; font-size: 13px;">
                                 Statistik Belum Dihitung</div>
@@ -876,8 +874,10 @@
             <p style="font-size: 10px; color:#666; margin-top:-5px;">* Luas daratan berdasarkan geometri batas
                 administrasi edisi Juni 2026 yang dihitung menggunakan metode geodesic dalam sistem proyeksi cylindrical
                 equal area.</p>
-            <p style="font-size: 10px; color:#666; margin-top:-5px;">** % Ketersedian dihitung terhadap total luas
+            <p style="font-size: 10px; color:#666; margin-top:-5px;">** % Ketersediaan dihitung terhadap total luas
                 daratan nasional (1.890.179,12 km²).</p>
+            <p style="font-size: 10px; color:#666; margin-top:-5px;">*** % Mutakhir dihitung dari rasio luas data
+                berumur &lt; 5 tahun terhadap luas tersedia pada masing-masing skala.</p>
 
             <div class="modal-footer">
                 &copy; 2026 Badan Informasi Geospasial. Hak Cipta Dilindungi Undang-Undang.<br>

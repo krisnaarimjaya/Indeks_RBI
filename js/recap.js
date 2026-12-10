@@ -192,14 +192,97 @@ function calculateMasterRecapTable(features) {
         thead.innerHTML = `
             <tr>
                 <th>Skala</th>
-                <th class="text-right">Luas Daratan* km²</th>
-                <th class="text-center" style="width: 140px;">% Ketersediaan**</th>
-                <th class="text-center" style="width: 60px;" title="Filter skala ini langsung pada peta">Peta</th>
+                <th class="text-right">Jumlah<span class="th-unit">NLP</span></th>
+                <th class="text-right">Luas Daratan*<span class="th-unit">(km²)</span></th>
+                <th class="text-center" style="width: 122px;">Ketersediaan**<span class="th-unit">(%)</span></th>
+                <th class="text-center" style="width: 78px;">Mutakhir***<span class="th-unit">(%)</span></th>
+                <th class="text-center" style="width: 44px;" title="Filter skala ini langsung pada peta">Peta</th>
             </tr>
         `;
     }
 
+    // 1. HITUNG 2 KPI NASIONAL TETAP DARI SELURUH DATA (TIDAK TERPENGARUH TOGGLE < 5 TAHUN)
+    // Tingkat Kemutakhiran Data dihitung berbasis luas per skala: (Luas Termutakhir_s / Luas Tersedia_s),
+    // lalu dirata-ratakan secara setara lintas seluruh skala agar tidak bias oleh jumlah NLP skala besar (1:5.000).
+    const allScaleTotalLuas = {};
+    const allScaleMutakhirLuas = {};
+    let minProdYear = Infinity;
+    let maxProdYear = -Infinity;
+
+    features.forEach(f => {
+        const p = f.properties || f;
+        const skalaValue = p.skala_peta || p.skala || p[keySkala];
+        if (skalaValue === undefined || skalaValue === null || skalaValue === '') return;
+
+        const key = skalaValue.toString().trim();
+        const luasVal = parseFloat(p.luas || p.shape_area || p[keyLuas]) || 0;
+        if (!allScaleTotalLuas[key]) {
+            allScaleTotalLuas[key] = 0;
+            allScaleMutakhirLuas[key] = 0;
+        }
+        allScaleTotalLuas[key] += luasVal;
+
+        if (isDataMutakhir(f)) {
+            allScaleMutakhirLuas[key] += luasVal;
+        }
+
+        const yrStr = (p[keyThnBuat] || p.thn_buat || p.tahun || '').toString();
+        const matches = yrStr.match(/\d{4}/g);
+        if (matches) {
+            matches.forEach(yStr => {
+                const yrNum = parseInt(yStr, 10);
+                if (!isNaN(yrNum) && yrNum >= 1900 && yrNum <= TAHUN_SEKARANG + 1) {
+                    if (yrNum < minProdYear) minProdYear = yrNum;
+                    if (yrNum > maxProdYear) maxProdYear = yrNum;
+                }
+            });
+        }
+    });
+
+    const allScaleKeysSorted = Object.keys(allScaleTotalLuas).sort((a, b) => getNumericScale(a) - getNumericScale(b));
+    let sumScaleMutakhirPct = 0;
+    let scalesWithMutakhirCount = 0;
+    const scaleMutakhirBreakdown = [];
+
+    allScaleKeysSorted.forEach(k => {
+        const totL = allScaleTotalLuas[k] || 0;
+        const mutL = allScaleMutakhirLuas[k] || 0;
+        const pct = totL > 0 ? Math.min((mutL / totL) * 100, 100) : 0;
+        sumScaleMutakhirPct += pct;
+        if (mutL > 0) scalesWithMutakhirCount++;
+        const numVal = getNumericScale(k);
+        const lbl = numVal > 0 ? `1:${numVal.toLocaleString('id-ID')}` : k;
+        scaleMutakhirBreakdown.push(`${lbl}: ${pct.toFixed(1)}%`);
+    });
+
+    const avgMutakhirPct = allScaleKeysSorted.length > 0 ? (sumScaleMutakhirPct / allScaleKeysSorted.length) : 0;
+    const kpiMutakhir = document.getElementById('kpi-recap-mutakhir');
+    const kpiMutakhirSub = document.getElementById('kpi-recap-mutakhir-sub');
+    const kpiLatestYear = document.getElementById('kpi-recap-latest-year');
+    const kpiYearRange = document.getElementById('kpi-recap-year-range');
+    const kpiContainer = document.getElementById('recap-kpi-container');
+
+    if (kpiMutakhir) {
+        kpiMutakhir.innerText = `${avgMutakhirPct.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+        kpiMutakhir.title = `Rata-rata rasio (Luas Termutakhir / Luas Tersedia) dari ${allScaleKeysSorted.length} skala. Rincian per skala tersedia pada kolom % Mutakhir di tabel.`;
+        kpiMutakhir.style.cursor = 'default';
+    }
+    if (kpiMutakhirSub) {
+        kpiMutakhirSub.innerText = `Rata-rata ${allScaleKeysSorted.length} skala (${scalesWithMutakhirCount} skala memiliki data < 5 thn)`;
+    }
+    if (kpiLatestYear) {
+        kpiLatestYear.innerText = (maxProdYear !== -Infinity) ? `Tahun ${maxProdYear}` : '-';
+    }
+    if (kpiYearRange) {
+        kpiYearRange.innerText = (minProdYear !== Infinity && maxProdYear !== -Infinity)
+            ? `Rentang produksi nasional: ${minProdYear}–${maxProdYear}`
+            : 'Rentang tahun tidak tersedia';
+    }
+    if (kpiContainer) kpiContainer.style.display = 'grid';
+
+    // 2. HITUNG TABEL REKAP PER SKALA (MENGIKUTI TOGGLE < 5 TAHUN)
     let recapMap = {};
+    let recapCountMap = {};
     let totalLuasAll = 0;
 
     features.forEach(f => {
@@ -210,8 +293,12 @@ function calculateMasterRecapTable(features) {
         let luasValue = parseFloat(p.luas || p.shape_area || p[keyLuas]) || 0;
         if (skalaValue !== undefined && skalaValue !== null && skalaValue !== '') {
             let key = skalaValue.toString().trim();
-            if (!recapMap[key]) recapMap[key] = 0;
+            if (!recapMap[key]) {
+                recapMap[key] = 0;
+                recapCountMap[key] = 0;
+            }
             recapMap[key] += luasValue;
+            recapCountMap[key] += 1;
             totalLuasAll += luasValue;
         }
     });
@@ -220,71 +307,13 @@ function calculateMasterRecapTable(features) {
 
     const btnExport = document.getElementById('btn-export-recap-csv');
     const btnCopy = document.getElementById('btn-copy-recap-table');
-    const kpiContainer = document.getElementById('recap-kpi-container');
 
     if (sortedSkalaKeys.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="text-center" style="color:#c62828; font-style:italic;">Tidak ada data termutakhir (&lt; 5 tahun) untuk kriteria ini.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center" style="color:#c62828; font-style:italic;">Tidak ada data termutakhir (&lt; 5 tahun) untuk kriteria ini.</td></tr>';
         if (btnExport) btnExport.disabled = true;
         if (btnCopy) btnCopy.disabled = true;
-        if (kpiContainer) kpiContainer.style.display = 'none';
         return;
     }
-
-    // Hitung metrik KPI Summary Cards
-    let maxLuas = 0;
-    sortedSkalaKeys.forEach(k => {
-        if (recapMap[k] > maxLuas) {
-            maxLuas = recapMap[k];
-        }
-    });
-
-    // Ambil seluruh skala yang mencapai cakupan tertinggi (toleransi 0.01 km² untuk presisi float)
-    const topScaleKeys = sortedSkalaKeys.filter(k => (recapMap[k] || 0) >= (maxLuas - 0.01) && maxLuas > 0);
-    const topLabels = topScaleKeys.map(k => {
-        const num = getNumericScale(k);
-        return num > 0 ? `1:${num.toLocaleString('id-ID')}` : k;
-    });
-    const topPct = (maxLuas / LUAS_INDONESIA_KONSTAN) * 100;
-
-    const kpiLuas = document.getElementById('kpi-recap-luas');
-    const kpiLuasSub = document.getElementById('kpi-recap-luas-sub');
-    const kpiSkalaCount = document.getElementById('kpi-recap-skala-count');
-    const kpiTopSkala = document.getElementById('kpi-recap-top-skala');
-    const kpiTopPct = document.getElementById('kpi-recap-top-pct');
-
-    if (kpiLuas) kpiLuas.innerText = `${totalLuasAll.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} km²`;
-    if (kpiLuasSub) kpiLuasSub.innerText = `${((totalLuasAll / LUAS_INDONESIA_KONSTAN) * 100).toFixed(1)}% Total Indonesia`;
-    if (kpiSkalaCount) kpiSkalaCount.innerText = `${sortedSkalaKeys.length} Skala`;
-
-    if (kpiTopSkala) {
-        if (topLabels.length === 0) {
-            kpiTopSkala.innerText = '-';
-            kpiTopSkala.style.fontSize = '';
-            kpiTopSkala.removeAttribute('title');
-        } else if (topLabels.length === 1) {
-            kpiTopSkala.innerText = topLabels[0];
-            kpiTopSkala.style.fontSize = '';
-            kpiTopSkala.removeAttribute('title');
-        } else if (topLabels.length === 2) {
-            kpiTopSkala.innerHTML = `${topLabels[0]} <span style="font-weight:500; color:#64748b; font-size:11px;">&amp;</span> ${topLabels[1]}`;
-            kpiTopSkala.style.fontSize = '12px';
-            kpiTopSkala.style.lineHeight = '1.3';
-            kpiTopSkala.title = `Cakupan tertinggi diraih bersama oleh: ${topLabels.join(' dan ')}`;
-        } else {
-            kpiTopSkala.innerText = `${topLabels.length} Skala`;
-            kpiTopSkala.style.fontSize = '';
-            kpiTopSkala.title = `Cakupan tertinggi: ${topLabels.join(', ')}`;
-        }
-    }
-
-    if (kpiTopPct) {
-        if (topLabels.length > 1) {
-            kpiTopPct.innerText = `${topPct.toFixed(1)}% Cakupan (${topLabels.length} Skala)`;
-        } else {
-            kpiTopPct.innerText = `${topPct.toFixed(1)}% Cakupan`;
-        }
-    }
-    if (kpiContainer) kpiContainer.style.display = 'grid';
 
     // Simpan data kalkulasi untuk ekspor dan salin
     window._lastCalculatedRecap = {
@@ -294,7 +323,13 @@ function calculateMasterRecapTable(features) {
 
     sortedSkalaKeys.forEach(skalaRaw => {
         let totalLuasSkala = recapMap[skalaRaw];
+        let nlpCount = recapCountMap[skalaRaw] || 0;
         let percentage = (totalLuasSkala / LUAS_INDONESIA_KONSTAN) * 100;
+        let fullTotalLuasSkala = allScaleTotalLuas[skalaRaw] || 0;
+        let fullMutakhirLuasSkala = allScaleMutakhirLuas[skalaRaw] || 0;
+        let mutakhirPct = fullTotalLuasSkala > 0 ? Math.min((fullMutakhirLuasSkala / fullTotalLuasSkala) * 100, 100) : 0;
+        let mutakhirColor = mutakhirPct >= 75 ? '#15803d' : (mutakhirPct > 0 ? '#0369a1' : '#94a3b8');
+
         let numValue = getNumericScale(skalaRaw);
         let labelSkala = (numValue > 0) ? `1:${numValue.toLocaleString('id-ID')}` : skalaRaw;
         let barWidth = Math.min(percentage, 100).toFixed(1);
@@ -303,13 +338,16 @@ function calculateMasterRecapTable(features) {
         window._lastCalculatedRecap.rows.push({
             skalaRaw,
             labelSkala,
+            nlpCount,
             luas: totalLuasSkala,
-            percentage
+            percentage,
+            mutakhirPct
         });
 
         let tr = document.createElement('tr');
         tr.innerHTML = `
             <td><b>${labelSkala}</b></td>
+            <td class="text-right">${nlpCount.toLocaleString('id-ID')}</td>
             <td class="text-right">${totalLuasSkala.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
             <td class="text-center">
                 <div class="recap-pct-cell">
@@ -318,6 +356,9 @@ function calculateMasterRecapTable(features) {
                         <div class="recap-bar-fill ${barClass}" style="width: ${barWidth}%;"></div>
                     </div>
                 </div>
+            </td>
+            <td class="text-center" style="font-weight: 700; color: ${mutakhirColor};">
+                ${mutakhirPct.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
             </td>
             <td class="text-center">
                 <button type="button" class="recap-jump-btn" onclick="jumpToScaleFromRecap('${skalaRaw.replace(/'/g, "\\'")}')" title="Tampilkan hanya skala ${labelSkala} pada peta">
