@@ -5,7 +5,7 @@ Generator aset batas administrasi Indonesia tersimplifikasi (Provinsi, Kabupaten
 dari FileGDB resmi BIG ke chunk GeoJSON ringan di `assets/admin/`.
 
 Penggunaan (menggunakan Python bawaan QGIS 3.44+):
-    & "C:\Program Files\QGIS 3.44.12\bin\python-qgis-ltr.bat" scripts/build-admin-chunks.py
+    & "C:\\Program Files\\QGIS 3.44.12\\bin\\python-qgis-ltr.bat" scripts/build-admin-chunks.py <path-ke-batas-wilayah.gdb>
 
 Output di `assets/admin/`:
     - admin-index.json          : Indeks pencarian cepat (Provinsi + Kab/Kota + Kecamatan)
@@ -24,7 +24,6 @@ from osgeo import gdal, ogr
 ogr.UseExceptions()
 gdal.SetConfigOption("OGR_ORGANIZE_POLYGONS", "ONLY_CCW")
 
-DEFAULT_GDB = r"C:\Users\Lenovo\Documents\BIG_2026\01_KETERSEDIAAN RBI\PEMUTAKHIRAN_BATAS_WILAYAH_20260612.gdb"
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 OUT_DIR = os.path.join(ROOT_DIR, "assets", "admin")
 KAB_DIR = os.path.join(OUT_DIR, "kabkota")
@@ -148,7 +147,10 @@ def write_json(path, data):
 
 def main():
     t0 = time.time()
-    gdb_path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_GDB
+    if len(sys.argv) < 2:
+        print("Penggunaan: python scripts/build-admin-chunks.py <path-ke-file.gdb>")
+        sys.exit(1)
+    gdb_path = sys.argv[1]
     if not os.path.exists(gdb_path):
         print(f"[ERROR] GDB tidak ditemukan: {gdb_path}")
         sys.exit(1)

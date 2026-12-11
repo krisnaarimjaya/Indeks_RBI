@@ -6,7 +6,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ## [Unreleased]
 
-<!-- Catat fitur baru, perbaikan bug, atau perubahan untuk versi berikutnya di sini -->
+### Added
+- Menambahkan lisensi resmi **Apache License 2.0** (`LICENSE`) atas nama Badan Informasi Geospasial (BIG) serta dokumentasi lisensi data terbuka **CC BY 4.0**, tautan layanan publik batas wilayah BIG, dan *disclaimer* simplifikasi batas di `README.md`.
+
+### Changed
+- Membersihkan path lokal hardcoded di `scripts/build-admin-chunks.py` menjadi argumen CLI agar aman untuk repository publik.
 
 ## [2.0.2] - 2026-12-10
 
