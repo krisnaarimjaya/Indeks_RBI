@@ -98,3 +98,16 @@ Skrip ini otomatis menghasilkan dua format di folder `release/` (yang diabaikan 
 ## Panduan Kolaborasi
 
 Silakan baca [CONTRIBUTING.md](CONTRIBUTING.md) untuk aturan branching via **GitHub Desktop**, pembagian modul antar co-author, dan konvensi commit, serta [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) untuk memahami alur kerja teknis antar modul.
+
+---
+
+## Lisensi Kode & Data
+
+- **Kode Sumber Aplikasi (`index.html`, `css/`, `js/`, `scripts/`):**
+  Dilisensikan di bawah **[Apache License 2.0](LICENSE)** — Hak Cipta © 2026 **Badan Informasi Geospasial (BIG)**.
+- **Data Indeks & Aset Geospasial (`assets/admin/`):**
+  Dipublikasikan di bawah lisensi terbuka **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)** dengan kewajiban mencantumkan atribusi **Badan Informasi Geospasial (BIG)**.
+  - Layanan resmi batas wilayah publik BIG:
+    - Batas Kabupaten/Kota: https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_KABKOTA_AR/MapServer
+    - Batas Kecamatan: https://geoservices.big.go.id/rbi/rest/services/BATASWILAYAH/BATAS_KECAMATAN_AR/MapServer
+  - **Disclaimer:** Poligon batas administrasi pada folder `assets/admin/` merupakan **versi tersimplifikasi** untuk kebutuhan pencarian wilayah dan analisis ketersediaan indikatif pada dashboard, bukan merupakan referensi hukum batas administrasi definitif.
