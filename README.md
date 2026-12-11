@@ -5,21 +5,22 @@ Aplikasi web GIS interaktif untuk penelusuran, analisis spasial (AOI), rekapitul
 - **URL Produksi:** https://geoportal.big.go.id/indekspetarbi/
 - **URL Preview Pengembangan (GitHub Pages):** https://krisnaarimjaya.github.io/Indeks_RBI/
 - **Repository GitHub:** https://github.com/krisnaarimjaya/Indeks_RBI
-- **Versi Baseline:** `v2.0.0` (berasal dari `index_peta_RBI v2.0 rev231026.html`, direstrukturisasi menjadi arsitektur modular)
+- **Versi Terkini:** `v2.0.2` *(baseline awal `v2.0.0` dari `index_peta_RBI v2.0 rev231026.html`, direstrukturisasi menjadi arsitektur modular)*
+- **Lisensi:** Kode di bawah [Apache License 2.0](LICENSE) · Data & Aset Geospasial di bawah [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Arsitektur:** Pure Static Modular (HTML + CSS + JavaScript murni, tanpa proses *build* / tanpa `node_modules`)
 
 ---
 
 ## Fitur Utama
 
-- **Dual Tema Dashboard:** Indeks Peta RBI (Termutakhir & Lengkap) dan Indeks DG Dasar *(dalam pengembangan)*.
-- **Filter Bertingkat (*Cascading Filters*):** Skala peta, tahun pembuatan, metode pembuatan, status data termutakhir, jenis DG, dan resolusi spasial.
+- **Dual Tema Dashboard:** Indeks Peta RBI (Termutakhir & Riwayat) dan Indeks DG Dasar *(dalam pengembangan)*.
+- **Filter Bertingkat (*Cascading Filters*) & *Manual Apply*:** Skala peta, tahun pembuatan, metode pembuatan, sakelar *Hanya Data Termutakhir (< 5 Thn)* yang mempertahankan filter aktif, serta interaksi dropdown cepat (klik teks = pilih tunggal & tutup otomatis; centang kotak = pilih banyak).
 - **Progressive Streaming & Smart Caching:** Pemuatan data GeoJSON bertahap dari GeoServices BIG dengan penyimpanan lokal IndexedDB (`IndeksRBIDatabase_v2`).
-- **Pencarian Wilayah & Geocoder:** Pencarian instan 38 provinsi/pulau besar, nomor lembar peta (NLP), koordinat, serta forward/reverse geocoder.
-- **Upload & Analisis Spasial AOI:** Mendukung Shapefile (`.zip`), GeoJSON, dan KML dengan algoritma *Fast Point-in-Polygon* dan ringkasan ketersediaan spasial.
-- **Simbologi Dinamis & Timeline:** Pewarnaan berdasarkan skala, tahun pembuatan, metode, atau status termutakhir, lengkap dengan animasi *timeline*.
-- **Rekapitulasi Nasional & Ekspor Data:** Tabel rekap cakupan luas nasional (CSV/Clipboard) serta ekspor indeks terfilter ke **Shapefile (`.zip`)** dan **GeoJSON**.
-- **Panduan Interaktif:** Tur penggunaan aplikasi berbasis `Driver.js`.
+- **Pencarian Poligon Batas Administrasi Resmi BIG & Geocoder:** Pencarian instan **7.841 wilayah** berbasis poligon tersimplifikasi resmi BIG (**7 Region, 38 Provinsi, 514 Kabupaten/Kota, dan 7.282 Kecamatan**) yang di-cache otomatis, dilengkapi pencarian Nomor Lembar Peta (NLP), koordinat, serta forward/reverse geocoder.
+- **Upload & Analisis Spasial AOI:** Mendukung Shapefile (`.zip`), GeoJSON, dan KML dengan algoritma *Fast Point-in-Polygon* + *Liang-Barsky* (responsif hingga wilayah kepulauan besar) serta ringkasan ketersediaan spasial interaktif (klik baris skala untuk langsung memfilter & *zoom*).
+- **Smart Auto-Symbology, Legenda Interaktif & Timeline:** Pewarnaan otomatis kontekstual (Skala Peta untuk multi-skala, Tahun/Metode untuk 1 skala), skala lebih besar selalu tampil di atas skala lebih kecil, toggle sembunyi/tampil kelas (`👁`) langsung di legenda dengan jumlah NLP, serta *Timeline Slider* yang dapat disembunyikan/ditampilkan (`⏱`).
+- **Rekapitulasi Nasional & Ekspor Data:** KPI **Tingkat Kemutakhiran Data** & **Produksi Terbaru**, tabel per skala lengkap dengan kolom **Jumlah NLP**, **Luas Daratan**, **% Ketersediaan**, dan **% Mutakhir** (ekspor CSV/Clipboard), serta ekspor indeks terfilter/AOI ke **Shapefile (`.zip`)** dan **GeoJSON**.
+- **Daftar Paket Pekerjaan & Panduan Interaktif:** Panel bawah daftar paket pekerjaan dengan *auto-zoom* ke sebaran paket, serta tur panduan interaktif ringkas berbasis `Driver.js`.
 
 ---
 
@@ -76,6 +77,7 @@ Indeks_RBI/
 ├── .github/                          # Template Issue & Pull Request GitHub
 ├── CHANGELOG.md                      # Riwayat versi rilis
 ├── CONTRIBUTING.md                   # Panduan kolaborasi tim & pembagian kerja
+├── LICENSE                           # Lisensi kode sumber (Apache License 2.0)
 └── README.md
 ```
 
@@ -86,12 +88,12 @@ Indeks_RBI/
 Saat versi baru siap dirilis atau diserahkan ke **Direktorat Standar dan Teknologi Informasi Geospasial (DSTIG)**, Anda dapat menggunakan skrip bawaan `scripts/pack-release.mjs` (hanya membutuhkan Node.js, tanpa `npm install`):
 
 ```powershell
-node scripts/pack-release.mjs 2.0.1
+node scripts/pack-release.mjs 2.0.2
 ```
 
 Skrip ini otomatis menghasilkan dua format di folder `release/` (yang diabaikan oleh Git):
-1. `release/indeks-peta-rbi-v2.0.1.zip` — Paket ZIP aplikasi modular bersih (`index.html`, `css/`, `js/`, `assets/`) siap deploy atau unggah ke **GitHub Releases**.
-2. `release/index_peta_RBI_v2.0.1.html` — Versi **1 file HTML tunggal** (seluruh CSS & JS digabung otomatis) apabila DSTIG meminta format serah terima 1 file utuh.
+1. `release/indeks-peta-rbi-v2.0.2.zip` — **Format utama yang direkomendasikan:** paket ZIP aplikasi modular bersih (`index.html`, `css/`, `js/`, `assets/` termasuk aset poligon batas administrasi `assets/admin/`) siap deploy ke server statis atau unggah ke **GitHub Releases**.
+2. `release/index_peta_RBI_v2.0.2.html` — Versi **1 file HTML tunggal** (seluruh CSS & JS digabung otomatis) untuk kebutuhan serah terima cepat 1 file *(catatan: pencarian poligon batas administrasi lokal membutuhkan folder `assets/admin/` di direktori yang sama)*.
 
 ---
 
