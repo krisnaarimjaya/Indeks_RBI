@@ -5,7 +5,7 @@ Aplikasi web GIS interaktif untuk penelusuran, analisis spasial (AOI), rekapitul
 - **URL Produksi:** https://geoportal.big.go.id/indekspetarbi/
 - **URL Preview Pengembangan (GitHub Pages):** https://krisnaarimjaya.github.io/Indeks_RBI/
 - **Repository GitHub:** https://github.com/krisnaarimjaya/Indeks_RBI
-- **Versi Terkini:** `v2.0.2` *(baseline awal `v2.0.0` dari `index_peta_RBI v2.0 rev231026.html`, direstrukturisasi menjadi arsitektur modular)*
+- **Versi Terkini:** `v2.1.0` *(baseline awal `v2.0.0` dari `index_peta_RBI v2.0 rev231026.html`, direstrukturisasi menjadi arsitektur modular)*
 - **Lisensi:** Kode di bawah [Apache License 2.0](LICENSE) · Data & Aset Geospasial di bawah [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Arsitektur:** Pure Static Modular (HTML + CSS + JavaScript murni, tanpa proses *build* / tanpa `node_modules`)
 
@@ -14,8 +14,9 @@ Aplikasi web GIS interaktif untuk penelusuran, analisis spasial (AOI), rekapitul
 ## Fitur Utama
 
 - **Dual Tema Dashboard:** Indeks Peta RBI (Termutakhir & Riwayat) dan Indeks DG Dasar *(dalam pengembangan)*.
-- **Filter Bertingkat (*Cascading Filters*) & *Manual Apply*:** Skala peta, tahun pembuatan, metode pembuatan, sakelar *Hanya Data Termutakhir (< 5 Thn)* yang mempertahankan filter aktif, serta interaksi dropdown cepat (klik teks = pilih tunggal & tutup otomatis; centang kotak = pilih banyak).
-- **Progressive Streaming & Smart Caching:** Pemuatan data GeoJSON bertahap dari GeoServices BIG dengan penyimpanan lokal IndexedDB (`IndeksRBIDatabase_v2`).
+- **Filter Bertingkat (*Cascading Filters*) Berbasis Katalog Server & *Manual Apply*:** Katalog opsi skala, tahun, dan metode ditarik ringan langsung dari database GeoServices BIG (`returnDistinctValues=true`, tanpa geometri), dilengkapi sakelar *Hanya Data Termutakhir (< 5 Thn)* yang mempertahankan filter aktif serta interaksi dropdown cepat (klik teks = pilih tunggal & tutup otomatis; centang kotak = pilih banyak).
+- **On-Demand Spatial Query, Partitioned Scale Cache & Progressive Streaming:** Pemuatan data adaptif yang hanya mengunduh lembar beririsan AOI (*spatial query `intersects`*) atau partisi per skala yang dipilih dan menyimpannya bertahap di IndexedDB (`IndeksRBIDatabase_v2`), dengan dukungan *progressive streaming* penuh saat diperlukan.
+- **Bagikan Tautan (*Shareable Link*):** Menyalin tautan URL persisten yang mereproduksi posisi peta, filter aktif, wilayah resmi BIG, basemap, simbologi, dan kartu ringkasan AOI — langsung siap dibuka penerima bahkan di browser baru/Incognito.
 - **Pencarian Poligon Batas Administrasi Resmi BIG & Geocoder:** Pencarian instan **7.841 wilayah** berbasis poligon tersimplifikasi resmi BIG (**7 Region, 38 Provinsi, 514 Kabupaten/Kota, dan 7.282 Kecamatan**) yang di-cache otomatis, dilengkapi pencarian Nomor Lembar Peta (NLP), koordinat, serta forward/reverse geocoder.
 - **Upload & Analisis Spasial AOI:** Mendukung Shapefile (`.zip`), GeoJSON, dan KML dengan algoritma *Fast Point-in-Polygon* + *Liang-Barsky* (responsif hingga wilayah kepulauan besar) serta ringkasan ketersediaan spasial interaktif (klik baris skala untuk langsung memfilter & *zoom*).
 - **Smart Auto-Symbology, Legenda Interaktif & Timeline:** Pewarnaan otomatis kontekstual (Skala Peta untuk multi-skala, Tahun/Metode untuk 1 skala), skala lebih besar selalu tampil di atas skala lebih kecil, toggle sembunyi/tampil kelas (`👁`) langsung di legenda dengan jumlah NLP, serta *Timeline Slider* yang dapat disembunyikan/ditampilkan (`⏱`).
@@ -66,6 +67,7 @@ Indeks_RBI/
 │   ├── map-render.js                 # Popup RBI, highlight seleksi, filter chips & daftar paket
 │   ├── export.js                     # Ekspor Shapefile (.zip) & GeoJSON, toast & clipboard
 │   ├── tour.js                       # Panduan interaktif Driver.js
+│   ├── share-link.js                 # Enkode/dekode Shareable Link URL & restorasi state peta
 │   └── main.js                       # Event binding global & inisialisasi aplikasi
 ├── assets/                           # Aset statis & poligon batas administrasi resmi BIG
 │   └── admin/                        # Chunk GeoJSON tersimplifikasi (7 Region, 38 Prov, 514 Kab/Kota, 7.282 Kec)
@@ -88,12 +90,12 @@ Indeks_RBI/
 Saat versi baru siap dirilis atau diserahkan ke **Direktorat Standar dan Teknologi Informasi Geospasial (DSTIG)**, Anda dapat menggunakan skrip bawaan `scripts/pack-release.mjs` (hanya membutuhkan Node.js, tanpa `npm install`):
 
 ```powershell
-node scripts/pack-release.mjs 2.0.2
+node scripts/pack-release.mjs 2.1.0
 ```
 
 Skrip ini otomatis menghasilkan dua format di folder `release/` (yang diabaikan oleh Git):
-1. `release/indeks-peta-rbi-v2.0.2.zip` — **Format utama yang direkomendasikan:** paket ZIP aplikasi modular bersih (`index.html`, `css/`, `js/`, `assets/` termasuk aset poligon batas administrasi `assets/admin/`) siap deploy ke server statis atau unggah ke **GitHub Releases**.
-2. `release/index_peta_RBI_v2.0.2.html` — Versi **1 file HTML tunggal** (seluruh CSS & JS digabung otomatis) untuk kebutuhan serah terima cepat 1 file *(catatan: pencarian poligon batas administrasi lokal membutuhkan folder `assets/admin/` di direktori yang sama)*.
+1. `release/indeks-peta-rbi-v2.1.0.zip` — **Format utama yang direkomendasikan:** paket ZIP aplikasi modular bersih (`index.html`, `css/`, `js/`, `assets/` termasuk aset poligon batas administrasi `assets/admin/`) siap deploy ke server statis atau unggah ke **GitHub Releases**.
+2. `release/index_peta_RBI_v2.1.0.html` — Versi **1 file HTML tunggal** (seluruh CSS & JS digabung otomatis) untuk kebutuhan serah terima cepat 1 file *(catatan: pencarian poligon batas administrasi lokal membutuhkan folder `assets/admin/` di direktori yang sama)*.
 
 ---
 

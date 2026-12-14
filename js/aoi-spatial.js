@@ -258,14 +258,18 @@ document.getElementById('btn-agree-aoi').addEventListener('click', async functio
 });
 
 // FUNGSI MEMASTIKAN DATA TERMUAT UNTUK PENCARIAN SPASIAL (GEOCODING / AOI)
-async function ensureDataLoadedForSpatialQuery() {
+// Mendukung Fast Spatial Query (intersects BBOX ~0.7 detik) saat full cache nasional belum tersedia!
+async function ensureDataLoadedForSpatialQuery(boundsHint = null) {
     const curMode = (currentDashboardTheme === 'dg') ? 'dg_termutakhir' : (selectModeLayer?.value || 'termutakhir');
-    if (currentLoadedMode === curMode && originalFeatures && originalFeatures.length > 0) {
+    if (typeof isFullDatasetLoaded !== 'undefined' && isFullDatasetLoaded[curMode] && cachedData[curMode] && cachedData[curMode].length > 0) {
+        originalFeatures = cachedData[curMode];
+        currentLoadedMode = curMode;
         return originalFeatures;
     }
     if (cachedData[curMode] && cachedData[curMode].length > 0) {
         originalFeatures = cachedData[curMode];
         currentLoadedMode = curMode;
+        if (typeof isFullDatasetLoaded !== 'undefined') isFullDatasetLoaded[curMode] = true;
         processAndRenderModeData(cachedData[curMode], curMode);
         return originalFeatures;
     }
@@ -274,10 +278,19 @@ async function ensureDataLoadedForSpatialQuery() {
         cachedData[curMode] = localData.features;
         originalFeatures = localData.features;
         currentLoadedMode = curMode;
+        if (typeof isFullDatasetLoaded !== 'undefined') isFullDatasetLoaded[curMode] = true;
         processAndRenderModeData(cachedData[curMode], curMode);
         return originalFeatures;
     }
-    // Jika belum ada di lokal cache, unduh dari server BIG
+
+    // FAST PATH: Jika ada batas wilayah/AOI aktif, unduh HANYA lembar yang bersinggungan (~0.6–1.5 detik)
+    const activeBounds = boundsHint || currentAoiBbox || currentSpatialBounds;
+    if (activeBounds && typeof fetchFeaturesByBounds === 'function') {
+        await fetchFeaturesByBounds(curMode, activeBounds);
+        return originalFeatures;
+    }
+
+    // Fallback: unduh penuh dari server BIG
     showGisStreamLoader("Mengunduh data untuk analisis ketersediaan...", 15);
     originalFeatures = [];
     currentLoadedMode = curMode;
@@ -328,8 +341,25 @@ async function showSpatialAvailabilitySummary(options) {
     // Beri jeda 1 frame agar animasi spinner & batas poligon tampil mulus sebelum komputasi spasial
     await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 20)));
 
-    // Pastikan data telah dimuat ke memori
-    await ensureDataLoadedForSpatialQuery();
+    // Pastikan data telah dimuat ke memori (menggunakan Fast Spatial Query bila cache nasional belum ada)
+    await ensureDataLoadedForSpatialQuery(bounds || currentAoiBbox || currentSpatialBounds);
+
+    // Jika browser baru / Incognito sedang streaming data dari server BIG, tahan tampilan loading
+    // dan biarkan processAndRenderModeData() otomatis memanggil ulang fungsi ini begitu unduhan selesai
+    if ((typeof isGisStreamingActive !== 'undefined' && isGisStreamingActive) || (!originalFeatures || originalFeatures.length === 0)) {
+        if (!indexFeatures || indexFeatures.length === 0) {
+            if (resultTextEl) {
+                resultTextEl.innerHTML = `
+                    <div style="padding:22px 14px; text-align:center; color:#475569; font-size:12px; display:flex; flex-direction:column; align-items:center; gap:10px;">
+                        <div class="recap-spinner" style="width:22px; height:22px; border-width:2.5px;"></div>
+                        <div style="font-weight:600; color:#1e293b;">Mengunduh data indeks dari server BIG...</div>
+                        <div style="font-size:11px; color:#64748b;">Tabel ringkasan untuk <b>${name || 'wilayah ini'}</b> akan tampil otomatis begitu unduhan selesai.</div>
+                    </div>
+                `;
+            }
+            return;
+        }
+    }
 
     // 1. Hitung total luas wilayah pencarian (km²)
     let totalAreaKm2 = 0;

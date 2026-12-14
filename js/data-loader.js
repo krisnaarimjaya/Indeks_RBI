@@ -8,6 +8,288 @@
 // ============================================================
 let gisStreamTimeout = null;
 
+// ============================================================
+// ON-DEMAND PARTITIONED CACHE & FAST SPATIAL QUERY ENGINE
+// ============================================================
+const isFullDatasetLoaded = { termutakhir: false, lengkap: false, dg_termutakhir: false };
+const loadedScalePartitions = { termutakhir: new Set(), lengkap: new Set(), dg_termutakhir: new Set() };
+const partialFeaturePools = { termutakhir: new Map(), lengkap: new Map(), dg_termutakhir: new Map() };
+const liveFilterCatalog = { termutakhir: null, lengkap: null, dg_termutakhir: null };
+
+// KATALOG ATRIBUT LIVE DARI SERVER BIG (returnDistinctValues=true & returnGeometry=false)
+// Hanya ~48–108 baris (~5 KB, ~0.3 detik) agar Cascading Filter 100% akurat sesuai database live tanpa unduh geometri!
+async function fetchLiveFilterCatalog(mode) {
+    if (liveFilterCatalog[mode] && liveFilterCatalog[mode].length > 0) {
+        return liveFilterCatalog[mode];
+    }
+    const serviceUrl = serviceUrls[mode];
+    if (!serviceUrl) return null;
+
+    const fieldsByMode = {
+        termutakhir: 'skala_peta,thn_buat,metode,status_mutakhir',
+        lengkap: 'skala_peta,thn_buat,metode',
+        dg_termutakhir: 'skala_peta,thn_buat,jenis_dg,resolusi_spasial,status_mutakhir'
+    };
+    const outFields = fieldsByMode[mode] || 'skala_peta,thn_buat,metode';
+
+    try {
+        const params = new URLSearchParams({
+            where: '1=1',
+            outFields: outFields,
+            returnDistinctValues: 'true',
+            returnGeometry: 'false',
+            f: 'json'
+        });
+        const resp = await fetch(`${serviceUrl}/query?${params.toString()}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (data.error || !Array.isArray(data.features)) return null;
+
+        // Konversi ke format pseudo-feature { properties } agar langsung kompatibel dengan semua helper cascading filter
+        const rows = data.features
+            .map(f => ({ properties: f.attributes || {} }))
+            .filter(r => {
+                const sc = (r.properties.skala_peta ?? '').toString().trim();
+                return sc !== '' && sc !== 'null' && sc !== 'undefined';
+            });
+
+        if (rows.length > 0) {
+            liveFilterCatalog[mode] = rows;
+            return rows;
+        }
+    } catch (e) {
+        console.warn(`Live filter catalog (${mode}) fallback ke katalog lokal:`, e);
+    }
+    return null;
+}
+
+function getFeatureDedupKey(f, fallbackIdx = 0) {
+    if (f.id !== undefined && f.id !== null) return `id:${f.id}`;
+    const p = f.properties || {};
+    const oid = p.OBJECTID ?? p.objectid ?? p.FID ?? p.fid ?? p.gid ?? p.id;
+    if (oid !== undefined && oid !== null) return `oid:${oid}`;
+    const sc = p.skala_peta || p.skala || '';
+    const nlp = p.nomor_peta || p.nlp || p.no_peta || '';
+    const thn = p.thn_buat || p.tahun || '';
+    if (sc || nlp) return `attr:${sc}|${nlp}|${thn}`;
+    return `idx:${fallbackIdx}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function detectPropertyKeysFromFeatures(featuresList) {
+    if (!featuresList || featuresList.length === 0) return;
+    const sampleProps = featuresList[0].properties || {};
+    for (let k in sampleProps) {
+        const lk = k.toLowerCase();
+        if (lk === 'skala_peta' || lk === 'skala') keySkala = k;
+        if (lk === 'thn_buat' || lk === 'tahun' || lk === 'thn' || lk === 'tahun_akuisisi') keyThnBuat = k;
+        if (lk === 'luas' || lk === 'shape_area' || lk === 'shape.area') keyLuas = k;
+        if (lk === 'nama_pek' || lk === 'nama_pekerjaan' || lk === 'nama_paket_pekerjaan') keyNamaPek = k;
+        if (lk === 'metode' || lk === 'metode_pembuatan') keyMetode = k;
+        if (lk === 'sbr_data' || lk === 'sumber_data' || lk === 'sumber') keySbrData = k;
+        if (lk === 'jenis_dg') keyJenisDg = k;
+        if (lk === 'resolusi_spasial' || lk === 'resolusi') keyResolusi = k;
+        if (lk === 'akurasi') keyAkurasi = k;
+        if (lk === 'status_mutakhir') keyStatusMutakhir = k;
+    }
+}
+
+function mergeFeaturesIntoModePool(mode, newFeatures) {
+    if (!partialFeaturePools[mode]) partialFeaturePools[mode] = new Map();
+    const pool = partialFeaturePools[mode];
+    for (let i = 0; i < newFeatures.length; i++) {
+        const f = newFeatures[i];
+        if (!f || !f.geometry) continue;
+        computeFeatureBbox(f);
+        const key = getFeatureDedupKey(f, i);
+        if (!pool.has(key)) {
+            pool.set(key, f);
+        }
+    }
+    const merged = Array.from(pool.values());
+    for (let i = 0; i < merged.length; i++) {
+        merged[i]._uid = i;
+    }
+    originalFeatures = merged;
+    currentLoadedMode = mode;
+    detectPropertyKeysFromFeatures(originalFeatures);
+    return originalFeatures;
+}
+
+// Helper: Query langsung ke ArcGIS REST GeoServices BIG dengan paginasi otomatis (Promise)
+async function queryBigMapServerGeoJson(serviceUrl, extraParams = {}, onProgress = null) {
+    const limit = 2000;
+    let offset = 0;
+    const allFeatures = [];
+
+    while (true) {
+        const params = new URLSearchParams({
+            where: extraParams.where || '1=1',
+            outFields: '*',
+            returnGeometry: 'true',
+            outSR: '4326',
+            resultOffset: String(offset),
+            resultRecordCount: String(limit),
+            f: 'geojson'
+        });
+        if (extraParams.geometry) {
+            params.set('geometry', extraParams.geometry);
+            params.set('geometryType', 'esriGeometryEnvelope');
+            params.set('inSR', '4326');
+            params.set('spatialRel', 'esriSpatialRelIntersects');
+        }
+
+        const resp = await fetch(`${serviceUrl}/query?${params.toString()}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} dari server BIG`);
+        const fc = await resp.json();
+        if (fc.error) throw new Error(fc.error.message || 'ArcGIS Server Error');
+
+        const batch = Array.isArray(fc.features) ? fc.features : [];
+        for (let i = 0; i < batch.length; i++) {
+            allFeatures.push(batch[i]);
+        }
+
+        if (typeof onProgress === 'function') {
+            onProgress(allFeatures.length, batch.length);
+        }
+
+        const exceeded = Boolean(fc.exceededTransferLimit || (fc.properties && fc.properties.exceededTransferLimit));
+        if (batch.length < limit && !exceeded) {
+            break;
+        }
+        offset += batch.length;
+        if (batch.length === 0) break;
+    }
+    return allFeatures;
+}
+
+// TAHAP 1: FAST SPATIAL QUERY (INTERSECTS BBOX) — ~0.6–1.5 DETIK UNTUK 1 KABUPATEN / KECAMATAN / PROVINSI
+async function fetchFeaturesByBounds(mode, boundsOrBbox) {
+    if (isFullDatasetLoaded[mode] && cachedData[mode] && cachedData[mode].length > 0) {
+        originalFeatures = cachedData[mode];
+        currentLoadedMode = mode;
+        return originalFeatures;
+    }
+
+    // Cek apakah full cache sudah ada di IndexedDB lokal
+    const fullLocal = await getLocalCache(mode);
+    if (fullLocal && fullLocal.features && fullLocal.features.length > 0) {
+        cachedData[mode] = fullLocal.features;
+        isFullDatasetLoaded[mode] = true;
+        processAndRenderModeData(cachedData[mode], mode);
+        return originalFeatures;
+    }
+
+    let xmin, ymin, xmax, ymax;
+    if (Array.isArray(boundsOrBbox) && boundsOrBbox.length === 4) {
+        [xmin, ymin, xmax, ymax] = boundsOrBbox;
+    } else if (boundsOrBbox && typeof boundsOrBbox.getWest === 'function') {
+        xmin = boundsOrBbox.getWest();
+        ymin = boundsOrBbox.getSouth();
+        xmax = boundsOrBbox.getEast();
+        ymax = boundsOrBbox.getNorth();
+    } else {
+        return await loadDataForMode(mode);
+    }
+
+    const serviceUrl = serviceUrls[mode];
+    const datasetTitle = getDatasetTitleByMode(mode);
+    showGisStreamLoader(`Mengunduh ${datasetTitle} area terpilih...`, 20);
+
+    try {
+        const envelope = JSON.stringify({
+            xmin, ymin, xmax, ymax,
+            spatialReference: { wkid: 4326 }
+        });
+        const fetched = await queryBigMapServerGeoJson(serviceUrl, { geometry: envelope }, (cnt) => {
+            showGisStreamLoader(`Mengunduh area terpilih (${cnt.toLocaleString('id-ID')} lembar)...`, 65);
+        });
+
+        mergeFeaturesIntoModePool(mode, fetched);
+        const statusEl = document.getElementById('status-loading');
+        if (statusEl) {
+            statusEl.innerText = `Terunduh ${originalFeatures.length.toLocaleString('id-ID')} ${datasetTitle} (mode parsial).`;
+        }
+        hideGisStreamLoader(`${fetched.length.toLocaleString('id-ID')} lembar area siap`);
+        return originalFeatures;
+    } catch (err) {
+        console.warn('Fast spatial query gagal, fallback ke unduhan penuh:', err);
+        return await loadDataForMode(mode);
+    }
+}
+
+// TAHAP 2: PARTITIONED CACHE PER SKALA (UNDUH HANYA SKALA YANG DIMINTA & SIMPAN PERMANEN DI INDEXEDDB)
+async function loadScalePartitionsForMode(mode, scaleValuesList) {
+    if (isFullDatasetLoaded[mode] && cachedData[mode] && cachedData[mode].length > 0) {
+        originalFeatures = cachedData[mode];
+        currentLoadedMode = mode;
+        return originalFeatures;
+    }
+
+    // Jika full cache sudah ada di IndexedDB, langsung pakai
+    const fullLocal = await getLocalCache(mode);
+    if (fullLocal && fullLocal.features && fullLocal.features.length > 0) {
+        cachedData[mode] = fullLocal.features;
+        isFullDatasetLoaded[mode] = true;
+        processAndRenderModeData(cachedData[mode], mode);
+        return originalFeatures;
+    }
+
+    const serviceUrl = serviceUrls[mode];
+    const datasetTitle = getDatasetTitleByMode(mode);
+    const normNums = [...new Set(scaleValuesList.map(s => getNumericScale(s)).filter(n => n > 0))];
+    if (normNums.length === 0) {
+        return await loadDataForMode(mode);
+    }
+
+    let fetchedFromServerCount = 0;
+    for (let i = 0; i < normNums.length; i++) {
+        const num = normNums[i];
+        const numKey = String(num);
+        const labelSkala = `1:${num.toLocaleString('id-ID')}`;
+        const cacheKey = `${mode}_scale_${numKey}`;
+
+        if (loadedScalePartitions[mode].has(numKey)) {
+            continue;
+        }
+
+        // 1. Cek partisi skala di IndexedDB lokal
+        const localPart = await getLocalCache(cacheKey);
+        if (localPart && Array.isArray(localPart.features) && localPart.features.length > 0) {
+            mergeFeaturesIntoModePool(mode, localPart.features);
+            loadedScalePartitions[mode].add(numKey);
+            continue;
+        }
+
+        // 2. Unduh hanya partisi skala ini dari server BIG
+        const pctBase = Math.round((i / normNums.length) * 80) + 10;
+        showGisStreamLoader(`Mengunduh skala ${labelSkala}...`, pctBase);
+
+        const whereClause = `skala_peta IN ('${labelSkala}', '1:${numKey}', '${numKey}')`;
+        const partFeatures = await queryBigMapServerGeoJson(serviceUrl, { where: whereClause }, (cnt) => {
+            showGisStreamLoader(`Mengunduh skala ${labelSkala} (${cnt.toLocaleString('id-ID')} lembar)...`, Math.min(95, pctBase + 15));
+        });
+
+        fetchedFromServerCount += partFeatures.length;
+        mergeFeaturesIntoModePool(mode, partFeatures);
+        loadedScalePartitions[mode].add(numKey);
+
+        // Simpan partisi skala permanen ke IndexedDB browser
+        if (partFeatures.length > 0) {
+            saveLocalCache(cacheKey, partFeatures.length, partFeatures).catch(() => { });
+        }
+    }
+
+    const statusEl = document.getElementById('status-loading');
+    if (statusEl) {
+        statusEl.innerText = `Tersedia ${originalFeatures.length.toLocaleString('id-ID')} ${datasetTitle} (${loadedScalePartitions[mode].size} skala di cache).`;
+    }
+    hideGisStreamLoader(`${originalFeatures.length.toLocaleString('id-ID')} lembar siap`);
+    if (fetchedFromServerCount > 0 && typeof showToast === 'function') {
+        showToast(`Berhasil mengunduh ${fetchedFromServerCount.toLocaleString('id-ID')} lembar untuk skala terpilih dan disimpan ke cache lokal.`);
+    }
+    return originalFeatures;
+}
+
 function showGisStreamLoader(text = 'Menghubungkan layanan...', initialPercent = 5) {
     const indicator = document.getElementById('gis-stream-indicator');
     const textEl = document.getElementById('gis-stream-text');
@@ -301,6 +583,9 @@ function fetchGeoJsonChunk(mode, serviceUrl, offset, accumulatedFeatures, expect
 function processAndRenderModeData(features, mode) {
     originalFeatures = features;
     currentLoadedMode = mode;
+    if (cachedData[mode] && cachedData[mode].length === features.length && features.length > 0) {
+        isFullDatasetLoaded[mode] = true;
+    }
     if (statsTitleLabel) {
         if (mode === 'dg_termutakhir' || currentDashboardTheme === 'dg') {
             statsTitleLabel.innerText = "Total Luas DG Dasar Terfilter";
@@ -349,7 +634,21 @@ function processAndRenderModeData(features, mode) {
     updateLayerSymbology();
     updateLegend();
     updateFiltersCascade();
-    openMapLegend();
+
+    // Jika sedang ada analisis wilayah/AOI tertunda (misal dari Shareable Link di browser baru/Incognito),
+    // otomatis hitung & tampilkan tabel ringkasannya sekarang setelah data selesai terunduh penuh!
+    if (typeof lastSpatialSummaryData !== 'undefined' && lastSpatialSummaryData && typeof showSpatialAvailabilitySummary === 'function') {
+        const aoiModal = document.getElementById('aoi-result-modal');
+        const wasSummaryOpen = aoiModal && aoiModal.classList.contains('show');
+        showSpatialAvailabilitySummary(lastSpatialSummaryData).then(() => {
+            if (!wasSummaryOpen) {
+                const spatialCard = document.getElementById('spatial-summary-card');
+                if (spatialCard) spatialCard.classList.add('collapsed');
+            }
+        });
+    } else {
+        openMapLegend();
+    }
 
     const overlay = document.getElementById('loading-overlay');
     overlay.style.opacity = '0'; setTimeout(() => overlay.style.display = 'none', 400);

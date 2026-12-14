@@ -292,6 +292,8 @@ function setGeocoderMarker(lat, lon, titleText) {
 let adminIndexItems = null;
 let adminIndexLoadingPromise = null;
 const adminChunkRamCache = new Map();
+let currentAdminSelection = null;
+let currentGeocodedLocationMeta = null;
 
 async function ensureAdminIndexLoaded() {
     if (adminIndexItems) return adminIndexItems;
@@ -391,7 +393,10 @@ async function loadAdminGeometryChunk(level, provCode) {
     return geojson;
 }
 
-async function applyAdminBoundarySelection(adminItem) {
+async function applyAdminBoundarySelection(adminItem, options = {}) {
+    const preserveFilters = Boolean(options.preserveFilters);
+    const shouldOpenSummary = options.openSummary !== false;
+
     dismissInitialMapHint();
     geocoderPopover.classList.remove('show');
     if (btnToggleSearch) btnToggleSearch.classList.remove('active');
@@ -413,17 +418,26 @@ async function applyAdminBoundarySelection(adminItem) {
             const [minX, minY, maxX, maxY] = adminItem.bbox;
             const lat = (minY + maxY) / 2;
             const lon = (minX + maxX) / 2;
-            applyGeocodedLocation(lat, lon, L.latLngBounds([[minY, minX], [maxY, maxX]]), displayName);
+            applyGeocodedLocation(lat, lon, L.latLngBounds([[minY, minX], [maxY, maxX]]), displayName, options);
             return;
         }
 
         // Bersihkan filter spasial lama
         clearAoiUploadFilter();
         currentSpatialBounds = null;
+        currentGeocodedLocationMeta = null;
         if (geocoderMarker) {
             map.removeLayer(geocoderMarker);
             geocoderMarker = null;
         }
+
+        // Simpan metadata wilayah aktif untuk Shareable Link
+        currentAdminSelection = {
+            level: adminItem.level,
+            code: adminItem.code,
+            provCode: adminItem.provCode,
+            name: adminItem.name
+        };
 
         // Terapkan poligon batas administrasi resmi BIG sebagai AOI presisi
         currentAoiPolygon = targetFeature;
@@ -451,16 +465,18 @@ async function applyAdminBoundarySelection(adminItem) {
         if (typeof syncAoiTabBadge === 'function') syncAoiTabBadge();
         if (typeof switchFilterPanelTab === 'function') switchFilterPanelTab('aoi');
 
-        // Reset filter skala sebelumnya agar eksplorasi wilayah baru menampilkan seluruh skala yg tersedia secara konsisten
-        selectedScales = [];
-        isAllScalesSelected = false;
-        if (typeof scaleCheckboxContainer !== 'undefined' && scaleCheckboxContainer) {
-            scaleCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-                cb.checked = false;
-                cb.closest('.ux-checkbox-item')?.classList.remove('checked');
-            });
+        // Reset filter skala sebelumnya kecuali sedang memulihkan dari Shareable Link (preserveFilters)
+        if (!preserveFilters) {
+            selectedScales = [];
+            isAllScalesSelected = false;
+            if (typeof scaleCheckboxContainer !== 'undefined' && scaleCheckboxContainer) {
+                scaleCheckboxContainer.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                    cb.checked = false;
+                    cb.closest('.ux-checkbox-item')?.classList.remove('checked');
+                });
+            }
+            if (typeof updateScaleDropdownLabel === 'function') updateScaleDropdownLabel();
         }
-        if (typeof updateScaleDropdownLabel === 'function') updateScaleDropdownLabel();
         selectedJobFilter = null;
         activeTimelineYear = null;
         if (typeof stopTimelineAnimation === 'function') stopTimelineAnimation();
@@ -471,10 +487,10 @@ async function applyAdminBoundarySelection(adminItem) {
         }
         await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 25)));
 
-        await ensureDataLoadedForSpatialQuery();
+        await ensureDataLoadedForSpatialQuery(leafletBounds);
         isDataLoadedAndActive = true;
 
-        // Jalankan ringkasan analisis terlebih dahulu (langsung tampilkan spinner di modal) lalu render peta
+        // Jalankan ringkasan analisis lalu render peta (jika tidak sedang streaming awal dari server)
         await showSpatialAvailabilitySummary({
             type: 'aoi',
             name: `${displayName} (Batas Resmi BIG)`,
@@ -482,9 +498,20 @@ async function applyAdminBoundarySelection(adminItem) {
             bounds: leafletBounds
         });
 
-        updateFiltersCascade();
-        if (typeof hideGisStreamLoader === 'function') {
-            hideGisStreamLoader(`Analisis ${adminItem.name} selesai`);
+        if (!shouldOpenSummary) {
+            const spatialCard = document.getElementById('spatial-summary-card');
+            const iconCollapse = document.getElementById('icon-collapse-spatial');
+            if (spatialCard && !spatialCard.classList.contains('collapsed')) {
+                spatialCard.classList.add('collapsed');
+                if (iconCollapse) iconCollapse.style.transform = 'rotate(180deg)';
+            }
+        }
+
+        if (!isGisStreamingActive && originalFeatures && originalFeatures.length > 0) {
+            updateFiltersCascade();
+            if (typeof hideGisStreamLoader === 'function') {
+                hideGisStreamLoader(`Analisis ${adminItem.name} selesai`);
+            }
         }
     } catch (err) {
         if (typeof hideGisStreamLoader === 'function') {
@@ -492,21 +519,29 @@ async function applyAdminBoundarySelection(adminItem) {
         }
         console.warn('Gagal memuat poligon batas administrasi, beralih ke BBOX:', err);
         const [minX, minY, maxX, maxY] = adminItem.bbox;
-        applyGeocodedLocation((minY + maxY) / 2, (minX + maxX) / 2, L.latLngBounds([[minY, minX], [maxY, maxX]]), displayName);
+        applyGeocodedLocation((minY + maxY) / 2, (minX + maxX) / 2, L.latLngBounds([[minY, minX], [maxY, maxX]]), displayName, options);
     }
 }
 
 // Mulai muat indeks wilayah secara ringan di latar belakang
 ensureAdminIndexLoaded();
 
-async function applyGeocodedLocation(lat, lon, bbox, displayName) {
+async function applyGeocodedLocation(lat, lon, bbox, displayName, options = {}) {
+    const shouldOpenSummary = options.openSummary !== false;
     dismissInitialMapHint();
     clearAoiUploadFilter();
+    currentAdminSelection = null;
     const delta = 0.04;
     const effBbox = (bbox && typeof bbox.isValid === 'function' && bbox.isValid())
         ? bbox
         : L.latLngBounds([[lat - delta, lon - delta], [lat + delta, lon + delta]]);
     currentSpatialBounds = effBbox;
+    currentGeocodedLocationMeta = {
+        lat,
+        lon,
+        name: displayName,
+        bbox: [effBbox.getSouth(), effBbox.getWest(), effBbox.getNorth(), effBbox.getEast()]
+    };
     setGeocoderMarker(lat, lon, displayName);
     spatialBadgeText.innerText = `Wilayah: ${displayName.split(',')[0]}`;
     spatialBadge.style.display = 'flex';
@@ -522,8 +557,8 @@ async function applyGeocodedLocation(lat, lon, bbox, displayName) {
     if (btnToggleSearch) btnToggleSearch.classList.remove('active');
     showToast(`Wilayah difilter: ${displayName.split(',')[0]}`);
 
-    // Pastikan data dimuat dan tampilkan di peta
-    await ensureDataLoadedForSpatialQuery();
+    // Pastikan data dimuat dan tampilkan di peta (Fast Spatial Query pada area BBOX)
+    await ensureDataLoadedForSpatialQuery(effBbox);
     isDataLoadedAndActive = true;
     updateFiltersCascade();
 

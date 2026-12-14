@@ -30,6 +30,9 @@ const btnForceSync = document.getElementById('btn-force-sync');
 if (btnForceSync) {
     btnForceSync.addEventListener('click', function () {
         const currentMode = currentDashboardTheme === 'dg' ? 'dg_termutakhir' : (selectModeLayer.value || 'termutakhir');
+        if (typeof isFullDatasetLoaded !== 'undefined') isFullDatasetLoaded[currentMode] = false;
+        if (typeof loadedScalePartitions !== 'undefined' && loadedScalePartitions[currentMode]) loadedScalePartitions[currentMode].clear();
+        if (typeof partialFeaturePools !== 'undefined' && partialFeaturePools[currentMode]) partialFeaturePools[currentMode].clear();
         loadDataForMode(currentMode, true);
     });
 }
@@ -245,8 +248,8 @@ async function applySelectedFilters() {
 
     isDataLoadedAndActive = true;
 
-    // 1. Jika data sudah ada di RAM (cachedData)
-    if (cachedData[curMode] && cachedData[curMode].length > 0) {
+    // 1. Jika full dataset sudah ada di RAM (cachedData)
+    if (cachedData[curMode] && cachedData[curMode].length > 0 && (typeof isFullDatasetLoaded === 'undefined' || isFullDatasetLoaded[curMode])) {
         originalFeatures = cachedData[curMode];
         currentLoadedMode = curMode;
         processAndRenderModeData(cachedData[curMode], curMode);
@@ -257,11 +260,12 @@ async function applySelectedFilters() {
         return;
     }
 
-    // 2. Jika ada di cache lokal IndexedDB
+    // 2. Jika full dataset sudah ada di cache lokal IndexedDB
     showGisStreamLoader("Memeriksa data lokal...", 15);
     const localData = await getLocalCache(curMode);
     if (localData && localData.features && localData.features.length > 0) {
         cachedData[curMode] = localData.features;
+        if (typeof isFullDatasetLoaded !== 'undefined') isFullDatasetLoaded[curMode] = true;
         originalFeatures = localData.features;
         currentLoadedMode = curMode;
         processAndRenderModeData(cachedData[curMode], curMode);
@@ -273,7 +277,29 @@ async function applySelectedFilters() {
         return;
     }
 
-    // 3. Jika belum ada di lokal, unduh dari server BIG
+    // 3. ON-DEMAND FAST PATH A: Ada filter wilayah/AOI aktif -> Query spasial intersects (~0.7 detik)
+    if (hasSpatialFilter && typeof fetchFeaturesByBounds === 'function') {
+        const activeBounds = currentAoiBbox || currentSpatialBounds;
+        await fetchFeaturesByBounds(curMode, activeBounds);
+        updateFiltersCascade();
+        zoomToFilteredDataExtent();
+        resetApplyButtonState();
+        openMapLegend();
+        return;
+    }
+
+    // 4. ON-DEMAND FAST PATH B: Ada filter skala spesifik (tidak semua 9 skala) -> Unduh & cache per partisi skala
+    const maxScaleCount = (currentDashboardTheme === 'dg') ? 5 : 9;
+    if (hasScaleFilter && selectedScales.length < maxScaleCount && typeof loadScalePartitionsForMode === 'function') {
+        await loadScalePartitionsForMode(curMode, selectedScales);
+        updateFiltersCascade();
+        zoomToFilteredDataExtent();
+        resetApplyButtonState();
+        openMapLegend();
+        return;
+    }
+
+    // 5. Jika user meminta seluruh skala nasional tanpa batas wilayah, unduh penuh dari server BIG
     showGisStreamLoader("Menghubungi server BIG...", 10);
     originalFeatures = [];
     currentLoadedMode = curMode;
@@ -330,15 +356,38 @@ function initFilterFirstState() {
     updateLegend();
     checkAutoStartDriverTour();
     preloadLocalDataForFilterCascading();
+    if (typeof restoreStateFromUrlParams === 'function') {
+        restoreStateFromUrlParams();
+    }
 }
 
 async function preloadLocalDataForFilterCascading() {
     try {
         const curMode = (currentDashboardTheme === 'dg') ? 'dg_termutakhir' : (selectModeLayer?.value || 'termutakhir');
+
+        // 1. Muat Live Attribute Catalog (~48–108 baris distinct, ~5 KB, ~0.3 detik) agar dropdown cascading 100% live dari database BIG
+        if (typeof fetchLiveFilterCatalog === 'function') {
+            fetchLiveFilterCatalog(curMode).then(rows => {
+                if (rows && rows.length > 0) {
+                    const hasSpatial = (currentSpatialBounds !== null || currentAoiPolygon !== null);
+                    if (!hasSpatial) {
+                        populateStandardScaleOptions();
+                        populateStandardYearOptions();
+                        populateStandardMethodOptions();
+                        updateActiveFilterBadgeCount();
+                    }
+                }
+            }).catch(() => { });
+        }
+
+        // 2. Cek apakah full cache lokal sudah tersedia di IndexedDB
         if (!cachedData[curMode] || cachedData[curMode].length === 0) {
             const localData = await getLocalCache(curMode);
             if (localData && localData.features && localData.features.length > 0) {
                 cachedData[curMode] = localData.features;
+                if (typeof isFullDatasetLoaded !== 'undefined') isFullDatasetLoaded[curMode] = true;
+                // Jika seluruh data sudah tersimpan di cache browser, sembunyikan hint "Belum Dimuat"
+                dismissInitialMapHint();
                 if (!isDataLoadedAndActive) {
                     populateStandardScaleOptions();
                     populateStandardYearOptions();
