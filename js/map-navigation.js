@@ -82,6 +82,8 @@ function clearAoiUploadFilter() {
     currentAoiBboxPolygon = null;
     currentAoiBbox = null;
     currentAoiRings = [];
+    if (typeof currentAdminSelection !== 'undefined') currentAdminSelection = null;
+    if (typeof currentGeocodedLocationMeta !== 'undefined') currentGeocodedLocationMeta = null;
     if (aoiGeoJsonLayer) { map.removeLayer(aoiGeoJsonLayer); aoiGeoJsonLayer = null; }
     if (aoiIntersectLayer) { map.removeLayer(aoiIntersectLayer); aoiIntersectLayer = null; }
     const aoiInput = document.getElementById('file-aoi-input');

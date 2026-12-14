@@ -187,9 +187,7 @@ const STANDARD_SCALES_DG = ['1000', '5000', '10000', '25000', '50000'];
 
 function populateStandardScaleOptions(theme = currentDashboardTheme) {
     const isMutakhir = switchMutakhir && switchMutakhir.checked;
-    const rawScales = isMutakhir
-        ? getStandardAvailableScales()
-        : ((theme === 'dg') ? STANDARD_SCALES_DG : STANDARD_SCALES_RBI);
+    const rawScales = getStandardAvailableScales();
     scaleCheckboxContainer.innerHTML = '';
 
     // Quick Actions Bar
@@ -340,11 +338,28 @@ const KNOWN_DG_YEARS_BY_SCALE = {
     '10000': ['2013', '2012', '2011']
 };
 
+function getCascadingCatalogSource(curMode) {
+    const hasSpatial = (currentSpatialBounds !== null || currentAoiPolygon !== null);
+    const isFull = (typeof isFullDatasetLoaded !== 'undefined') ? isFullDatasetLoaded[curMode] : false;
+
+    // 1. Jika ada filter wilayah/AOI aktif dan data spasial sudah dimuat, pakai subset spasial aktual
+    if (hasSpatial && currentLoadedMode === curMode && originalFeatures && originalFeatures.length > 0) {
+        return originalFeatures;
+    }
+    // 2. Jika full dataset sudah ada di RAM, pakai langsung
+    if (isFull && cachedData[curMode] && cachedData[curMode].length > 0) {
+        return cachedData[curMode];
+    }
+    // 3. Prioritaskan Live Attribute Catalog dari server BIG (48–108 baris distinct, 100% sesuai database live!)
+    if (typeof liveFilterCatalog !== 'undefined' && liveFilterCatalog[curMode] && liveFilterCatalog[curMode].length > 0) {
+        return liveFilterCatalog[curMode];
+    }
+    return null;
+}
+
 function getStandardAvailableScales() {
     const curMode = (currentDashboardTheme === 'dg') ? 'dg_termutakhir' : (selectModeLayer.value || 'termutakhir');
-    const sourceFeatures = (cachedData[curMode] && cachedData[curMode].length > 0)
-        ? cachedData[curMode]
-        : ((currentLoadedMode === curMode && originalFeatures && originalFeatures.length > 0) ? originalFeatures : null);
+    const sourceFeatures = getCascadingCatalogSource(curMode);
 
     if (sourceFeatures && sourceFeatures.length > 0) {
         const matchedFeatures = sourceFeatures.filter(f => {
@@ -373,9 +388,7 @@ function getStandardAvailableScales() {
 
 function getStandardAvailableYears() {
     const curMode = (currentDashboardTheme === 'dg') ? 'dg_termutakhir' : (selectModeLayer.value || 'termutakhir');
-    const sourceFeatures = (cachedData[curMode] && cachedData[curMode].length > 0)
-        ? cachedData[curMode]
-        : ((currentLoadedMode === curMode && originalFeatures && originalFeatures.length > 0) ? originalFeatures : null);
+    const sourceFeatures = getCascadingCatalogSource(curMode);
 
     if (sourceFeatures && sourceFeatures.length > 0) {
         const matchedFeatures = sourceFeatures.filter(f => {
@@ -569,19 +582,18 @@ const KNOWN_RBI_MUTAKHIR_METHODS = ['Digitasi', 'Digitasi dan Seamless'];
 
 function getStandardAvailableMethods() {
     const curMode = (currentDashboardTheme === 'dg') ? 'dg_termutakhir' : (selectModeLayer?.value || 'termutakhir');
-    const sourceFeatures = (cachedData[curMode] && cachedData[curMode].length > 0)
-        ? cachedData[curMode]
-        : ((currentLoadedMode === curMode && originalFeatures && originalFeatures.length > 0) ? originalFeatures : null);
+    const sourceFeatures = getCascadingCatalogSource(curMode);
 
     const isMutakhir = switchMutakhir && switchMutakhir.checked;
 
     if (sourceFeatures && sourceFeatures.length > 0) {
+        const hasSpatial = (currentSpatialBounds !== null || currentAoiPolygon !== null);
         const matchedFeatures = sourceFeatures.filter(f => {
             const p = f.properties || {};
             const matchesScale = selectedScales.length === 0 || isScaleMatched((p[keySkala] ?? '').toString(), selectedScales);
             const matchesYear = (selectedYears.length === 0 || isYearMatched(getFeatureYear(p), activeTimelineYear, selectedYears));
             const matchesMutakhir = !isMutakhir || isDataMutakhir(f);
-            const matchesSpatial = typeof isFeatureInSpatialFilter === 'function' ? isFeatureInSpatialFilter(f) : true;
+            const matchesSpatial = (hasSpatial && f.geometry && typeof isFeatureInSpatialFilter === 'function') ? isFeatureInSpatialFilter(f) : true;
             return matchesScale && matchesYear && matchesMutakhir && matchesSpatial;
         });
         const methods = [...new Set(matchedFeatures.map(f => (f.properties[keyMetode] ?? '').toString().trim()))]
@@ -713,8 +725,14 @@ function populateStandardMethodOptions() {
 
 // REPOPULATE CHECKBOX SKALA
 function repopulateScaleCheckboxes(filteredData) {
-    if (!filteredData || filteredData.length === 0) {
-        if (!isDataLoadedAndActive) {
+    const curMode = (currentDashboardTheme === 'dg') ? 'dg_termutakhir' : (selectModeLayer?.value || 'termutakhir');
+    const hasSpatial = (currentSpatialBounds !== null || currentAoiPolygon !== null);
+    const isPartialWithoutSpatial = (typeof isFullDatasetLoaded !== 'undefined' && !isFullDatasetLoaded[curMode] && !hasSpatial);
+
+    // Dalam mode cache parsial per-skala (tanpa batas wilayah), tetap tampilkan seluruh katalog skala standar BIG
+    // agar pengguna selalu bebas menambah/beralih ke skala lain untuk diunduh secara on-demand.
+    if (isPartialWithoutSpatial || !filteredData || filteredData.length === 0) {
+        if (isPartialWithoutSpatial || !isDataLoadedAndActive) {
             populateStandardScaleOptions();
             return;
         }

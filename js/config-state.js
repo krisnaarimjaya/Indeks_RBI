@@ -250,19 +250,27 @@ tabBtnDg.addEventListener('click', () => {
 
 selectModeLayer.addEventListener('change', function () {
     const newMode = this.value;
-    if (isDataLoadedAndActive) {
-        loadDataForMode(newMode);
-    } else {
-        if (cachedData[newMode] && cachedData[newMode].length > 0) {
-            originalFeatures = cachedData[newMode];
-            currentLoadedMode = newMode;
-        } else {
-            originalFeatures = [];
-            currentLoadedMode = null;
-        }
-        populateStandardYearOptions();
-        markFilterModified();
+    if (typeof fetchLiveFilterCatalog === 'function') {
+        fetchLiveFilterCatalog(newMode).then(() => {
+            populateStandardScaleOptions();
+            populateStandardYearOptions();
+            populateStandardMethodOptions();
+        }).catch(() => { });
     }
+    if (cachedData[newMode] && cachedData[newMode].length > 0 && (typeof isFullDatasetLoaded === 'undefined' || isFullDatasetLoaded[newMode])) {
+        originalFeatures = cachedData[newMode];
+        currentLoadedMode = newMode;
+    } else if (typeof partialFeaturePools !== 'undefined' && partialFeaturePools[newMode] && partialFeaturePools[newMode].size > 0) {
+        originalFeatures = Array.from(partialFeaturePools[newMode].values());
+        currentLoadedMode = newMode;
+    } else {
+        originalFeatures = [];
+        currentLoadedMode = null;
+    }
+    populateStandardScaleOptions();
+    populateStandardYearOptions();
+    populateStandardMethodOptions();
+    markFilterModified();
 });
 
 // EVENT LISTENER MODE WARNA DI LEGENDA PETA

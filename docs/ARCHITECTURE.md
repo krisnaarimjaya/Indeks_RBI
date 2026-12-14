@@ -24,14 +24,15 @@ Modul dimuat pada `index.html` dengan urutan berikut (setiap modul dapat mengaks
 6. `js/config-state.js` — `serviceUrls` (endpoint GeoServices BIG), state tema (`rbi` vs `dg`), konfigurasi warna skala/metode, dan `switchDashboardTheme`.
 7. `js/symbology-legend.js` — Perhitungan rentang tahun dinamis, fungsi `getFeatureStyle`, pembaruan legenda, dan handler klik legenda (`window.zoomTo*Extent`).
 8. `js/cache.js` — Layer akses IndexedDB (`IndeksRBIDatabase_v2`) dengan 3 store: `layer_cache`, `admin_cache`, dan `admin_geom_cache`.
-9. `js/data-loader.js` — Indikator *progressive streaming*, `loadDataForMode`, pengunduhan chunk GeoJSON dengan mekanisme *retry* dan praperhitungan `bbox`.
+9. `js/data-loader.js` — Mesin pemuatan data adaptif: *On-Demand Spatial Query* (`fetchFeaturesByBounds` berbasis ArcGIS `intersects`), *Partitioned Scale Cache* (`loadScalePartitionsForMode` per skala ke IndexedDB), *Live Distinct Attribute Catalog* (`fetchLiveFilterCatalog` via `returnDistinctValues=true&returnGeometry=false`), serta *progressive streaming* penuh (`loadDataForMode`) dengan *retry* dan praperhitungan `bbox`.
 10. `js/recap.js` — Pengunduhan & perhitungan tabel rekapitulasi ketersediaan peta nasional (`triggerRecapCalculation`, `calculateMasterRecapTable`).
-11. `js/aoi-spatial.js` — Upload & drag-and-drop file AOI (`.zip` SHP, `.geojson`, `.kml`), algoritma *Fast Point-in-Polygon* (ray-casting), dan kartu ringkasan ketersediaan spasial.
-12. `js/filters-timeline.js` — Katalog skala/tahun/metode standar, mesin *cascading filter* (`updateFiltersCascade`), serta kontrol & animasi *timeline slider*.
-13. `js/map-render.js` — Hierarki *Leaflet Pane* & *Canvas Renderer* per tingkat skala (`zIndex` 410–450 untuk menjamin skala lebih besar selalu di atas skala lebih kecil, `470` untuk highlight), popup atribut RBI, *active filter chips* 1 baris, renderer peta bertahap (*chunked rendering*), dan daftar paket pekerjaan di panel bawah.
+11. `js/aoi-spatial.js` — Upload & drag-and-drop file AOI (`.zip` SHP, `.geojson`, `.kml`), algoritma *Fast Point-in-Polygon* (ray-casting) + *Liang-Barsky*, dan kartu ringkasan ketersediaan spasial.
+12. `js/filters-timeline.js` — Katalog skala/tahun/metode berbasis *live distinct catalog* server, mesin *cascading filter* (`updateFiltersCascade`), serta kontrol & animasi *timeline slider*.
+13. `js/map-render.js` — Single Canvas Leaflet dengan pengurutan skala deterministik (skala lebih besar selalu di atas skala lebih kecil) dan `rbi-highlight-pane` (`pointer-events: none`), popup atribut RBI, *active filter chips* 1 baris, renderer peta bertahap (*chunked rendering*), dan daftar paket pekerjaan di panel bawah.
 14. `js/export.js` — Modal konfirmasi unduh, sanitasi koordinat 2D, ekspor **Shapefile (`.zip`)** & **GeoJSON**, notifikasi *toast*, dan salin ke *clipboard*.
 15. `js/tour.js` — Definisi langkah panduan interaktif `Driver.js` yang menyesuaikan tema aktif (RBI vs DG Dasar).
-16. `js/main.js` — Pengikatan *event listener* global (panel bawah, force sync, tombol rekap, tombol terapkan filter) dan pemanggilan awal `initFilterFirstState()`.
+16. `js/share-link.js` — Serialisasi dan restorasi *Shareable Link* via query string URL (`tema`, `layer`, `mutakhir`, `skala`, `tahun`, `metode`, `adm`, `bbox`, `q`, `basemap`, `warna`, `summary`, `view`).
+17. `js/main.js` — Pengikatan *event listener* global (panel bawah, force sync, tombol rekap, tombol terapkan filter dengan jalur cepat *on-demand*) dan pemanggilan awal `initFilterFirstState()`.
 
 ---
 
@@ -61,5 +62,4 @@ Beberapa hal yang direkomendasikan untuk dikerjakan pada iterasi berikutnya seca
 1. **Pinning Versi CDN:** Saat ini `shpjs@latest` dan `shp-write@latest` menggunakan tag `@latest`. Mengunci ke versi spesifik (atau menyimpan salinan lokal di `assets/vendor/`) akan mencegah gangguan jika terjadi *breaking change* di CDN.
 2. **Aset Logo Lokal:** Simpan file `logo-footer.png` resmi BIG ke folder `assets/` dan arahkan `<img src="assets/logo-footer.png">` di `index.html` agar tidak bergantung pada fallback Wayback Machine.
 3. **Pengembangan Modul DG Dasar:** Aktifkan dan sempurnakan filter khusus DG Dasar (`jenis_dg`, `resolusi_spasial`) pada `js/config-state.js` dan `js/filters-timeline.js` saat layanan server DG Dasar sudah siap penuh.
-4. **Poligon Batas Administrasi Tersimplifikasi (Chunk JSON) untuk Geocoding:** Untuk menggantikan BBOX pada wilayah *predefined* (provinsi/kabupaten), disarankan menyiapkan file GeoJSON/TopoJSON per wilayah yang telah disimplifikasi (misal via `mapshaper -simplify 5% keep-shapes` atau toleransi `~0.003°–0.005°` / 300–500 m, target ukuran 15–50 KB per wilayah) di folder `assets/admin/` lalu dimuat *lazy on-demand* dan disimpan ke store `admin_geom_cache` di `js/cache.js` — sehingga analisis ketersediaan wilayah otomatis menggunakan mode poligon presisi (`!isBboxQuery`).
-5. **Migrasi Bertahap ke ES Modules (`import`/`export`):** Apabila ke depan tim ingin menambah *unit testing* otomatis, modul-modul `js/*.js` saat ini sudah terpisah per domain sehingga sangat mudah dimigrasi ke ES Modules penuh.
+4. **Migrasi Bertahap ke ES Modules (`import`/`export`):** Apabila ke depan tim ingin menambah *unit testing* otomatis, modul-modul `js/*.js` saat ini sudah terpisah per domain sehingga sangat mudah dimigrasi ke ES Modules penuh.

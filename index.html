@@ -174,9 +174,21 @@
             </button>
 
             <!-- DOWNLOAD -->
-            <button class="download-trigger-btn" id="open-download-btn" title="Unduh Data Terfilter (GeoJSON)">
+            <button class="download-trigger-btn" id="open-download-btn" title="Unduh Data Terfilter (SHP & GeoJSON)">
                 <svg viewBox="0 0 24 24">
                     <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                </svg>
+            </button>
+
+            <!-- SHARE LINK -->
+            <button class="map-tool-btn" id="btn-share-link" title="Salin Tautan Hasil Pencarian &amp; Filter untuk Dibagikan">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="18" cy="5" r="3"></circle>
+                    <circle cx="6" cy="12" r="3"></circle>
+                    <circle cx="18" cy="19" r="3"></circle>
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
                 </svg>
             </button>
 
@@ -1141,15 +1153,29 @@
             </div>
 
             <div class="aoi-action-card" style="margin-top: 10px;">
-                <button class="aoi-btn-secondary" id="btn-copy-aoi-summary"
-                    style="margin-bottom: 8px; border: 1px dashed #0284c7; color: #0284c7; background: #f0f9ff; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 6px;"
-                    title="Salin ringkasan ke clipboard">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                    </svg>Salin Ringkasan Analisis
-                </button>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                    <button class="aoi-btn-secondary" id="btn-copy-aoi-summary"
+                        style="margin-bottom: 0; border: 1px dashed #0284c7; color: #0284c7; background: #f0f9ff; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 11px; padding: 7px 8px;"
+                        title="Salin teks ringkasan analisis ke clipboard">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg><span>Salin Ringkasan</span>
+                    </button>
+                    <button class="aoi-btn-secondary" id="btn-share-aoi-link"
+                        style="margin-bottom: 0; border: 1px solid #1565c0; color: #ffffff; background: linear-gradient(135deg, #1976d2, #1565c0); font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 11px; padding: 7px 8px;"
+                        title="Salin tautan URL agar rekan Anda dapat membuka tampilan dan hasil analisis yang sama">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="18" cy="5" r="3"></circle>
+                            <circle cx="6" cy="12" r="3"></circle>
+                            <circle cx="18" cy="19" r="3"></circle>
+                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                        </svg><span>Salin Tautan Hasil</span>
+                    </button>
+                </div>
                 <div
                     style="font-size: 11px; font-weight: bold; color: #555; margin-bottom: 8px; text-transform: uppercase;">
                     Hubungi Layanan Geospasial BIG:</div>
@@ -1216,6 +1242,7 @@
     <script src="js/map-render.js"></script>
     <script src="js/export.js"></script>
     <script src="js/tour.js"></script>
+    <script src="js/share-link.js"></script>
     <script src="js/main.js"></script>
 </body>
 

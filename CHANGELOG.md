@@ -6,11 +6,24 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-14
+
 ### Added
-- Menambahkan lisensi resmi **Apache License 2.0** (`LICENSE`) atas nama Badan Informasi Geospasial (BIG) serta dokumentasi lisensi data terbuka **CC BY 4.0**, tautan layanan publik batas wilayah BIG, dan *disclaimer* simplifikasi batas di `README.md`.
+- **Shareable Link (`js/share-link.js`):** Membagikan tampilan peta, filter aktif (tema, layer, sakelar termutakhir, skala, tahun, metode), hasil pencarian wilayah resmi BIG (`adm`), *bounding box* geocoder (`bbox`), peta dasar (`basemap`), mode pewarnaan (`warna`), status ringkasan AOI (`summary`), dan posisi kamera (`view`) dalam satu tautan URL. Dilengkapi tombol **Bagikan Tautan** di toolbar kanan (`#btn-share-link`) serta tombol **Salin Tautan Hasil** di dalam kartu ringkasan AOI (`#btn-share-aoi-link`).
+- **On-Demand Spatial Query (`intersects`) & Partitioned Scale Cache (`js/data-loader.js`):**
+  - Analisis wilayah/AOI dan pembukaan *Shareable Link* pada browser baru (*cold cache*) kini langsung melakukan *spatial query* `intersects` ke ArcGIS MapServer BIG (hanya mengunduh lembar peta yang beririsan dengan AOI dalam ~0,6 detik, bukan seluruh 59.580 lembar nasional).
+  - Filter skala peta pada *cold cache* kini mengunduh dan menyimpan partisi per skala secara permanen di IndexedDB (`${mode}_scale_${num}`), lalu digabung bertahap (*incremental merge*) ke *cache* lokal browser.
+- **Live Distinct Attribute Catalog (`returnDistinctValues=true&returnGeometry=false`):** Mengambil daftar kombinasi unik skala, tahun, metode, dan status kemutakhiran langsung dari database GeoServices BIG dalam 1 *query* ringan tanpa geometri (~48–108 baris, ~370 ms) sehingga *cascading filter* di dropdown selalu akurat sesuai isi server meski *cache* lokal belum penuh.
+- **Lisensi Resmi & Dokumentasi Data Terbuka:** Menambahkan lisensi **Apache License 2.0** (`LICENSE`) atas nama Badan Informasi Geospasial (BIG) serta dokumentasi lisensi data terbuka **CC BY 4.0**, tautan layanan publik batas wilayah BIG, dan *disclaimer* simplifikasi batas di `README.md`.
 
 ### Changed
-- Membersihkan path lokal hardcoded di `scripts/build-admin-chunks.py` menjadi argumen CLI agar aman untuk repository publik.
+- **Perilaku Awal *Cold Cache* & Penggantian Layer Indeks:** Mengganti *Layer Indeks* (`Indeks RBI` / `Indeks RBI (Lengkap)`) kini langsung menyegarkan katalog atribut dari server tanpa memaksa unduh seluruh geometri sebelum pengguna menekan tombol **Tampilkan Indeks Peta**; pesan awal *Indeks Peta RBI Belum Dimuat* otomatis disembunyikan bila *cache* penuh sudah tersedia di browser.
+- **Sanitasi Skrip Generator:** Membersihkan path lokal hardcoded di `scripts/build-admin-chunks.py` menjadi argumen CLI agar aman untuk repository publik.
+
+### Fixed
+- **Cold-Cache / Incognito Race Condition pada Shareable Link & Ringkasan AOI:** Memperbaiki tampilan `0 Lembar` dan hilangnya filter skala URL saat tautan dibuka di browser baru/Incognito sebelum unduhan data selesai.
+- **Dropdown Skala Menyempit Setelah Filter 1 Skala:** Memperbaiki bug pada *cold cache* di mana daftar pilihan skala menyempit hanya menampilkan 1 skala yang baru diunduh; kini seluruh skala dari katalog server tetap tersedia untuk dipilih atau ditambah.
+- **Kompatibilitas Query Distinct pada Layer `Indeks RBI (Lengkap)`:** Menyesuaikan parameter `outFields` agar tidak menyertakan kolom `status_mutakhir` yang memang tidak ada pada layanan `indeks_rbi_tersedia/MapServer/0`.
 
 ## [2.0.2] - 2026-12-10
 
