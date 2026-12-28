@@ -11,29 +11,25 @@ const linkTermsConditions = document.getElementById('link-terms-conditions');
 const btnDoDownloadShp = document.getElementById('btn-do-download-shp');
 const btnDoDownloadGeojson = document.getElementById('btn-do-download-geojson');
 const btnBadgeDownload = document.getElementById('btn-badge-download');
-const btnDownloadSpatialShp = document.getElementById('btn-download-spatial-shp');
-const btnDownloadSpatialGeojson = document.getElementById('btn-download-spatial-geojson');
+const btnOpenSpatialDownload = document.getElementById('btn-open-spatial-download');
+const radioScopeFiltered = document.getElementById('radio-scope-filtered');
+const radioScopeSpatial = document.getElementById('radio-scope-spatial');
 
-function openDownloadModal(source) {
-    currentDownloadSource = source || 'filtered';
-    let targetFeatures = [];
-    let scopeLabel = '';
-
-    if (currentDownloadSource === 'spatial') {
-        targetFeatures = currentSpatialIntersectedFeatures.length > 0
+function getDownloadCandidates() {
+    const filteredList = Array.isArray(latestFilteredFeatures) ? latestFilteredFeatures : [];
+    const hasSpatialActive = Boolean(currentAoiPolygon || currentSpatialBounds);
+    let spatialList = [];
+    if (hasSpatialActive) {
+        spatialList = (Array.isArray(currentSpatialIntersectedFeatures) && currentSpatialIntersectedFeatures.length > 0)
             ? currentSpatialIntersectedFeatures
-            : originalFeatures.filter(f => isFeatureInSpatialFilter(f));
-        const locName = document.getElementById('spatial-modal-loc-name')?.innerText || 'Area Pencarian';
-        scopeLabel = `Wilayah Spasial / AOI: ${locName !== '-' ? locName : 'Aktif'}`;
-    } else {
-        targetFeatures = latestFilteredFeatures;
-        scopeLabel = 'Data Terfilter Aktif di Peta';
+            : (Array.isArray(originalFeatures) ? originalFeatures.filter(f => isFeatureInSpatialFilter(f)) : []);
     }
+    return { filteredList, spatialList, hasSpatialActive };
+}
 
-    if (!targetFeatures || targetFeatures.length === 0) {
-        alert("Tidak ada record data indeks yang dapat diunduh untuk filter ini. Silakan tentukan atau sesuaikan filter terlebih dahulu.");
-        return;
-    }
+function renderDownloadModalSummary() {
+    const { filteredList, spatialList, hasSpatialActive } = getDownloadCandidates();
+    const targetFeatures = (currentDownloadSource === 'spatial') ? spatialList : filteredList;
 
     const scopeEl = document.getElementById('download-modal-scope');
     const countEl = document.getElementById('download-modal-count');
@@ -41,17 +37,41 @@ function openDownloadModal(source) {
     const warningEl = document.getElementById('download-streaming-warning');
     const warningTextEl = document.getElementById('download-streaming-warning-text');
 
-    if (scopeEl) scopeEl.innerText = scopeLabel;
-    if (countEl) countEl.innerText = `${targetFeatures.length.toLocaleString('id-ID')} Lembar Peta`;
+    const optFiltered = document.getElementById('scope-opt-filtered');
+    const optSpatial = document.getElementById('scope-opt-spatial');
+    if (optFiltered) optFiltered.classList.toggle('active', currentDownloadSource === 'filtered');
+    if (optSpatial) optSpatial.classList.toggle('active', currentDownloadSource === 'spatial');
+    if (radioScopeFiltered) radioScopeFiltered.checked = (currentDownloadSource === 'filtered');
+    if (radioScopeSpatial) radioScopeSpatial.checked = (currentDownloadSource === 'spatial');
+
+    const locNameRaw = document.getElementById('spatial-modal-loc-name')?.innerText || '';
+    const locName = (locNameRaw && locNameRaw !== '-') ? locNameRaw : 'Wilayah Aktif';
+
+    if (scopeEl) {
+        scopeEl.innerText = (currentDownloadSource === 'spatial')
+            ? `Seluruh AOI: ${locName}`
+            : 'Data Terfilter Aktif di Peta';
+    }
+
+    if (countEl) {
+        countEl.innerText = `${targetFeatures.length.toLocaleString('id-ID')} Lembar Peta`;
+    }
 
     if (filterInfoEl) {
-        const parts = [];
-        if (selectedScales.length > 0) parts.push(`Skala: ${selectedScales.join(', ')}`);
-        if (selectedYears.length > 0) parts.push(`Tahun: ${selectedYears.join(', ')}`);
-        else if (activeTimelineYear) parts.push(`Tahun: ${activeTimelineYear}`);
-        if (currentSpatialBounds) parts.push(`Batas Wilayah`);
-        if (currentAoiPolygon) parts.push(`AOI Poligon`);
-        filterInfoEl.innerText = parts.length > 0 ? parts.join(' | ') : 'Semua Skala & Tahun';
+        if (currentDownloadSource === 'spatial') {
+            filterInfoEl.innerText = 'Semua Skala & Tahun dalam AOI';
+        } else {
+            const parts = [];
+            if (typeof isMutakhirOnly !== 'undefined' && isMutakhirOnly) parts.push('Termutakhir (< 5 Thn)');
+            if (selectedScales.length > 0) parts.push(`Skala: ${selectedScales.join(', ')}`);
+            if (selectedYears.length > 0) parts.push(`Tahun: ${selectedYears.join(', ')}`);
+            else if (activeTimelineYear) parts.push(`Tahun: ${activeTimelineYear}`);
+            if (typeof selectedMethods !== 'undefined' && selectedMethods.length > 0) parts.push(`Metode: ${selectedMethods.join(', ')}`);
+            if (typeof activePackageFilter !== 'undefined' && activePackageFilter) parts.push(`Paket Terpilih`);
+            if (currentAoiPolygon) parts.push(`AOI Poligon`);
+            else if (currentSpatialBounds) parts.push(`Batas Wilayah`);
+            filterInfoEl.innerText = parts.length > 0 ? parts.join(' | ') : 'Semua Skala & Tahun';
+        }
     }
 
     if (warningEl && warningTextEl) {
@@ -63,19 +83,82 @@ function openDownloadModal(source) {
         }
     }
 
+    const disableDownload = targetFeatures.length === 0;
+    if (btnDoDownloadShp) btnDoDownloadShp.disabled = disableDownload;
+    if (btnDoDownloadGeojson) btnDoDownloadGeojson.disabled = disableDownload;
+}
+
+function openDownloadModal() {
+    const { filteredList, spatialList, hasSpatialActive } = getDownloadCandidates();
+
+    if (filteredList.length === 0 && spatialList.length === 0) {
+        alert("Tidak ada record data indeks yang dapat diunduh untuk filter ini. Silakan tentukan atau sesuaikan filter terlebih dahulu.");
+        return;
+    }
+
+    // Samakan perilaku dari mana pun akses unduhnya:
+    // Default ke 'filtered' bila ada data terfilter di layar, fallback ke 'spatial' bila hanya AOI yang tersedia.
+    currentDownloadSource = (filteredList.length > 0) ? 'filtered' : 'spatial';
+
+    const selectorEl = document.getElementById('download-scope-selector');
+    const countFilteredEl = document.getElementById('scope-count-filtered');
+    const countSpatialEl = document.getElementById('scope-count-spatial');
+    const optFiltered = document.getElementById('scope-opt-filtered');
+    const optSpatial = document.getElementById('scope-opt-spatial');
+
+    if (selectorEl) {
+        if (hasSpatialActive && spatialList.length > 0) {
+            selectorEl.style.display = 'block';
+            if (countFilteredEl) countFilteredEl.innerText = `${filteredList.length.toLocaleString('id-ID')} Lembar`;
+            if (countSpatialEl) countSpatialEl.innerText = `${spatialList.length.toLocaleString('id-ID')} Lembar`;
+            if (radioScopeFiltered) radioScopeFiltered.disabled = (filteredList.length === 0);
+            if (optFiltered) optFiltered.classList.toggle('disabled', filteredList.length === 0);
+            if (radioScopeSpatial) radioScopeSpatial.disabled = (spatialList.length === 0);
+            if (optSpatial) optSpatial.classList.toggle('disabled', spatialList.length === 0);
+        } else {
+            selectorEl.style.display = 'none';
+        }
+    }
+
+    renderDownloadModalSummary();
     openModal('download-confirm-modal');
 }
 
+if (radioScopeFiltered) {
+    radioScopeFiltered.addEventListener('change', function () {
+        if (this.checked) {
+            currentDownloadSource = 'filtered';
+            renderDownloadModalSummary();
+        }
+    });
+}
+
+if (radioScopeSpatial) {
+    radioScopeSpatial.addEventListener('change', function () {
+        if (this.checked) {
+            currentDownloadSource = 'spatial';
+            renderDownloadModalSummary();
+        }
+    });
+}
+
+// SEMUA PINTU AKSES UNDUH MEMBUKA DIALOG INTERAKTIF YANG SAMA
 if (openDownloadBtn) {
     openDownloadBtn.addEventListener('click', function () {
-        openDownloadModal('filtered');
+        openDownloadModal();
     });
 }
 
 if (btnBadgeDownload) {
     btnBadgeDownload.addEventListener('click', function (e) {
         e.stopPropagation();
-        openDownloadModal('spatial');
+        openDownloadModal();
+    });
+}
+
+if (btnOpenSpatialDownload) {
+    btnOpenSpatialDownload.addEventListener('click', function () {
+        openDownloadModal();
     });
 }
 
@@ -97,19 +180,6 @@ if (btnDoDownloadGeojson) {
     btnDoDownloadGeojson.addEventListener('click', function () {
         closeModal('download-confirm-modal');
         exportFilteredIndices('geojson', currentDownloadSource);
-    });
-}
-
-// AKSI LANGSUNG DARI DALAM KARTU HASIL AOI
-if (btnDownloadSpatialShp) {
-    btnDownloadSpatialShp.addEventListener('click', function () {
-        exportFilteredIndices('shp', 'spatial');
-    });
-}
-
-if (btnDownloadSpatialGeojson) {
-    btnDownloadSpatialGeojson.addEventListener('click', function () {
-        exportFilteredIndices('geojson', 'spatial');
     });
 }
 

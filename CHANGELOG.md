@@ -6,6 +6,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.0.0/).
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-28
+
+### Changed
+- **Penyeragaman Dialog Konfirmasi Unduh (`index.html`, `js/export.js`, `css/popup-modals.css`):** Menyatukan seluruh pintu akses unduh (ikon `↓` di toolbar kanan, tombol **Unduh** di panel kiri, dan tombol **Unduh Indeks Peta (SHP / GeoJSON)** di kartu **Hasil Pemeriksaan Ketersediaan AOI**) ke satu dialog konfirmasi interaktif yang konsisten.
+- **Pemilih Cakupan Data Unduhan:** Menambahkan pilihan interaktif **Terfilter di Layar** vs **Seluruh AOI (Semua Skala)** di dalam dialog konfirmasi saat AOI/wilayah aktif, sehingga pengguna dapat memilih secara eksplisit apakah mengunduh hanya lembar yang sedang terfilter di peta atau seluruh lembar lintas skala pada AOI.
+
+### Fixed
+- **Akurasi Ringkasan Filter pada Modal Unduh:** Memperbaiki teks `Filter Terpilih` pada dialog unduh yang sebelumnya tetap menampilkan filter skala saat cakupan mengarah ke seluruh AOI; kini ringkasan filter dan jumlah lembar diperbarui secara akurat mengikuti cakupan yang dipilih (termasuk status `< 5 Thn`, metode, dan paket terpilih).
+
 ## [2.1.0] - 2026-12-14
 
 ### Added

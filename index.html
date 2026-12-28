@@ -927,18 +927,39 @@
                 </div>
             </div>
 
+            <!-- PEMILIH CAKUPAN DATA (TAMPIL SAAT AOI/WILAYAH AKTIF) -->
+            <div id="download-scope-selector" style="display: none; margin: 10px 0 10px 0;">
+                <div style="font-weight: 600; font-size: 11.5px; color: #334155; margin-bottom: 6px;">Pilih Cakupan Data:</div>
+                <div class="download-scope-grid">
+                    <label class="download-scope-option" id="scope-opt-filtered">
+                        <input type="radio" name="download-scope-radio" id="radio-scope-filtered" value="filtered">
+                        <div class="download-scope-body">
+                            <span class="download-scope-title">Terfilter di Layar</span>
+                            <span class="download-scope-meta" id="scope-count-filtered">0 Lembar</span>
+                        </div>
+                    </label>
+                    <label class="download-scope-option" id="scope-opt-spatial">
+                        <input type="radio" name="download-scope-radio" id="radio-scope-spatial" value="spatial">
+                        <div class="download-scope-body">
+                            <span class="download-scope-title">Seluruh AOI (Semua Skala)</span>
+                            <span class="download-scope-meta" id="scope-count-spatial">0 Lembar</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
             <div
-                style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; margin: 12px 0; font-size: 12px;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                    <span style="color: #64748b;">Cakupan Data:</span>
-                    <strong id="download-modal-scope" style="color: #0f172a;">Data Terfilter di Peta</strong>
+                style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; margin: 10px 0 12px 0; font-size: 12px;">
+                <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px;">
+                    <span style="color: #64748b; flex-shrink: 0;">Cakupan Data:</span>
+                    <strong id="download-modal-scope" style="color: #0f172a; text-align: right;">Data Terfilter di Peta</strong>
                 </div>
-                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                    <span style="color: #64748b;">Filter Terpilih:</span>
-                    <strong id="download-modal-filter-info" style="color: #475569; font-size: 11px;">Semua Data</strong>
+                <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px;">
+                    <span style="color: #64748b; flex-shrink: 0;">Filter Terpilih:</span>
+                    <strong id="download-modal-filter-info" style="color: #475569; font-size: 11px; text-align: right;">Semua Data</strong>
                 </div>
-                <div style="display: flex; justify-content: space-between;">
-                    <span style="color: #64748b;">Jumlah Fitur Indeks:</span>
+                <div style="display: flex; justify-content: space-between; gap: 12px;">
+                    <span style="color: #64748b; flex-shrink: 0;">Jumlah Fitur Indeks:</span>
                     <strong id="download-modal-count" style="color: #0284c7;">0 Lembar Peta</strong>
                 </div>
             </div>
@@ -1125,31 +1146,19 @@
                         Lembar</span>
                 </div>
                 <div style="font-size: 11px; color: #374151; margin-bottom: 8px; line-height: 1.35;">
-                    Unduh seluruh data indeks peta yang tercakup dalam area pencarian/AOI ini:
+                    Unduh indeks peta dalam area pencarian/AOI ini (dapat memilih seluruh skala AOI atau hanya yang terfilter di layar):
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                    <button type="button" id="btn-download-spatial-shp" class="aoi-btn-primary"
-                        style="margin-bottom: 0; background: #16a34a; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; font-size: 11.5px;"
-                        title="Unduh format ESRI Shapefile (.zip)">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path
-                                d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
-                            </path>
-                        </svg>
-                        <span>Shapefile (.zip)</span>
-                    </button>
-                    <button type="button" id="btn-download-spatial-geojson" class="aoi-btn-primary"
-                        style="margin-bottom: 0; background: #0284c7; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; font-size: 11.5px;"
-                        title="Unduh format GeoJSON (.geojson)">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="16 18 22 12 16 6"></polyline>
-                            <polyline points="8 6 2 12 8 18"></polyline>
-                        </svg>
-                        <span>GeoJSON (.geojson)</span>
-                    </button>
-                </div>
+                <button type="button" id="btn-open-spatial-download" class="aoi-btn-primary"
+                    style="margin-bottom: 0; background: #16a34a; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 12px; font-size: 12px;"
+                    title="Buka dialog pilihan cakupan & format unduhan (Shapefile / GeoJSON)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Unduh Indeks Peta (SHP / GeoJSON)</span>
+                </button>
             </div>
 
             <div class="aoi-action-card" style="margin-top: 10px;">
