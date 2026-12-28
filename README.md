@@ -5,7 +5,7 @@ Aplikasi web GIS interaktif untuk penelusuran, analisis spasial (AOI), rekapitul
 - **URL Produksi:** https://geoportal.big.go.id/indekspetarbi/
 - **URL Preview Pengembangan (GitHub Pages):** https://krisnaarimjaya.github.io/Indeks_RBI/
 - **Repository GitHub:** https://github.com/krisnaarimjaya/Indeks_RBI
-- **Versi Terkini:** `v2.1.0` *(baseline awal `v2.0.0` dari `index_peta_RBI v2.0 rev231026.html`, direstrukturisasi menjadi arsitektur modular)*
+- **Versi Terkini:** `v2.1.1` *(baseline awal `v2.0.0` dari `index_peta_RBI v2.0 rev231026.html`, direstrukturisasi menjadi arsitektur modular)*
 - **Lisensi:** Kode di bawah [Apache License 2.0](LICENSE) · Data & Aset Geospasial di bawah [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Arsitektur:** Pure Static Modular (HTML + CSS + JavaScript murni, tanpa proses *build* / tanpa `node_modules`)
 
@@ -90,12 +90,12 @@ Indeks_RBI/
 Saat versi baru siap dirilis atau diserahkan ke **Direktorat Standar dan Teknologi Informasi Geospasial (DSTIG)**, Anda dapat menggunakan skrip bawaan `scripts/pack-release.mjs` (hanya membutuhkan Node.js, tanpa `npm install`):
 
 ```powershell
-node scripts/pack-release.mjs 2.1.0
+node scripts/pack-release.mjs 2.1.1
 ```
 
 Skrip ini otomatis menghasilkan dua format di folder `release/` (yang diabaikan oleh Git):
-1. `release/indeks-peta-rbi-v2.1.0.zip` — **Format utama yang direkomendasikan:** paket ZIP aplikasi modular bersih (`index.html`, `css/`, `js/`, `assets/` termasuk aset poligon batas administrasi `assets/admin/`) siap deploy ke server statis atau unggah ke **GitHub Releases**.
-2. `release/index_peta_RBI_v2.1.0.html` — Versi **1 file HTML tunggal** (seluruh CSS & JS digabung otomatis) untuk kebutuhan serah terima cepat 1 file *(catatan: pencarian poligon batas administrasi lokal membutuhkan folder `assets/admin/` di direktori yang sama)*.
+1. `release/indeks-peta-rbi-v2.1.1.zip` — **Format utama yang direkomendasikan:** paket ZIP aplikasi modular bersih (`index.html`, `css/`, `js/`, `assets/` termasuk aset poligon batas administrasi `assets/admin/`) siap deploy ke server statis atau unggah ke **GitHub Releases**.
+2. `release/index_peta_RBI_v2.1.1.html` — Versi **1 file HTML tunggal** (seluruh CSS & JS digabung otomatis) untuk kebutuhan serah terima cepat 1 file *(catatan: pencarian poligon batas administrasi lokal membutuhkan folder `assets/admin/` di direktori yang sama)*.
 
 ---
 

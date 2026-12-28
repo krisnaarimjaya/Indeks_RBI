@@ -305,6 +305,70 @@
     background: #cbd5e1;
 }
 
+/* PEMILIH CAKUPAN DATA PADA MODAL KONFIRMASI UNDUH */
+.download-scope-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.download-scope-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    user-select: none;
+}
+
+.download-scope-option:hover:not(.disabled) {
+    border-color: #93c5fd;
+    background: #f8fafc;
+}
+
+.download-scope-option.active {
+    border-color: #1976d2;
+    background: #eff6ff;
+    box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.12);
+}
+
+.download-scope-option.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: #f1f5f9;
+}
+
+.download-scope-option input[type="radio"] {
+    margin: 2px 0 0 0;
+    accent-color: #1976d2;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.download-scope-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.download-scope-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.25;
+}
+
+.download-scope-meta {
+    font-size: 11px;
+    font-weight: 600;
+    color: #0284c7;
+}
+
 /* BUTTON WHATSAPP CUSTOM */
 .btn-link-wa {
     display: none;
